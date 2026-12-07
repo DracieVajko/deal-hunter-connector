@@ -1,0 +1,41 @@
+version: 1
+site_id: alza
+base_url: https://www.alza.sk
+status: validated
+last_verified: '2026-10-24'
+currency: EUR
+search:
+  url_template: https://www.alza.sk/notebooky/18842920.htm?evt=re&exps={query}
+  query_param: exps
+  category_urls:
+    electronics: https://www.alza.sk/notebooky/18842920.htm?evt=re&exps={query}
+filters:
+  brand:
+    url:
+      param: ctl00$ctl00$cpcm$cpc$parametrization$rptHierarchicParameterGroups$ctl00$hierarchicParameterGroup$rptParameters$ctl00$ddlParameterValues
+      value_map: {}
+    ui:
+      kind: select
+      selector: '#cpcm_cpc_parametrization_rptHierarchicParameterGroups_hierarchicParameterGroup_0_rptParameters_0_ddlParameterValues_0'
+      value_map: {}
+    source: heuristic
+    confidence: 0.55
+    sample_value: Značka ctl00$ctl00$cpcm$cpc$parametrization$rptHierarchicParameterGroups$ctl00$hierarchicParameterGroup$rptParameters$ct
+  location:
+    ui:
+      kind: button
+      selector: button[data-testid="alza-branches-show-select-button"]
+      value_map: {}
+    source: heuristic
+    confidence: 0.4
+    sample_value: Vyberte mesto alebo predajňu
+  extras: {}
+extraction:
+  item_selector: .browsingitem
+  title_selector: .name
+  price_selector: .price-box__price, .price-box__price--final
+  link_selector: .browsinglink, a[href*='/d']
+  image_selector: .browsingitem img
+  condition_selector: .badge--opened, .label--opened
+  seller_selector: .seller-name, .seller-info
+notes: Found 24 result card(s) with .browsingitem.

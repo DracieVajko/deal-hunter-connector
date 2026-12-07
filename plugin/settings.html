@@ -1,0 +1,275 @@
+<!doctype html>
+<meta charset="utf-8">
+<!-- Deal Hunter settings. The host supplies background and text colour; this page never paints them. -->
+<style>
+  .row { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  .label { font-size: 12px; font-weight: 600; color: var(--text-secondary, #6b6b66); }
+  .hint { font-size: 12px; line-height: 1.45; color: var(--text-tertiary, #8a8a84); }
+  .inline { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  fieldset { border: 1px solid var(--border-default, #e4e4e0); border-radius: 10px; padding: 12px 14px 4px; margin: 0 0 14px; }
+  legend { font-size: 12px; font-weight: 600; padding: 0 6px; color: var(--text-secondary, #6b6b66); }
+  input[type="text"], input[type="number"], select {
+    width: 100%; box-sizing: border-box; min-width: 0; padding: 7px 9px; font: inherit; font-size: 13px;
+    border-radius: 8px; border: 1px solid var(--border-default, #e4e4e0);
+    background: var(--surface, #fff); color: inherit;
+  }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field .hint { font-size: 11px; }
+  button {
+    padding: 7px 12px; font: inherit; font-size: 13px; border-radius: 8px; cursor: pointer;
+    border: 1px solid var(--border-default, #e4e4e0); background: var(--surface, #fff); color: inherit;
+  }
+  button.primary { background: var(--accent, #2f6f4f); border-color: transparent; color: #fff; }
+  button:disabled { opacity: .55; cursor: default; }
+  .status { font-size: 12px; line-height: 1.5; padding: 8px 10px; border-radius: 8px;
+    border: 1px solid var(--border-default, #e4e4e0); color: var(--text-secondary, #6b6b66); }
+  .status.ok { border-color: var(--success, #2f6f4f); }
+  .status.bad { border-color: var(--danger, #a3372f); }
+  pre { font-size: 12px; line-height: 1.45; white-space: pre-wrap; word-break: break-word;
+    margin: 0; max-height: 260px; overflow: auto; }
+  .shops { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; }
+  .shops label { display: flex; gap: 6px; align-items: center; font-size: 13px; }
+  .shops .off { opacity: .55; }
+  code { font-size: 12px; }
+  .footer { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+</style>
+<body style="margin:0;padding:12px">
+
+  <div class="footer">
+    <button id="save" class="primary">Save all</button>
+    <button id="check">Check engine</button>
+    <button id="health">Check models and browser</button>
+    <button id="reset">Reset plugin settings</button>
+    <span class="hint" id="saved"></span>
+  </div>
+
+  <fieldset>
+    <legend>Engine</legend>
+    <div class="row">
+      <span class="label">Engine folder</span>
+      <input id="engine_dir" type="text" placeholder="(bundled) engine" autocomplete="off" spellcheck="false">
+      <span class="hint">Empty uses the copy inside this plugin. Another folder must contain
+        <code>src/cli/app.py</code>, <code>config.yaml</code> and <code>data/deals.db</code>.</span>
+    </div>
+    <div class="grid">
+      <div class="field">
+        <span class="label">Python interpreter</span>
+        <input id="python_exe" type="text" placeholder="python (from PATH)" autocomplete="off" spellcheck="false">
+        <span class="hint">Full path to <code>python.exe</code> when Python is not on PATH.</span>
+      </div>
+      <div class="field">
+        <span class="label">Engine config file</span>
+        <input id="config_file" type="text" placeholder="config.yaml" autocomplete="off" spellcheck="false">
+        <span class="hint">Relative to the engine folder. Read only — never rewritten.</span>
+      </div>
+    </div>
+    <div class="grid">
+      <div class="field">
+        <span class="label">Engine log level</span>
+        <select id="log_level">
+          <option value="">INFO (default)</option>
+          <option value="INFO">INFO — shows each page scraped</option>
+          <option value="WARNING">WARNING — only problems</option>
+          <option value="DEBUG">DEBUG — very verbose</option>
+        </select>
+        <span class="hint">INFO is what keeps a long search visibly alive.</span>
+      </div>
+      <div class="field">
+        <span class="label">Search time limit (minutes)</span>
+        <input id="search_timeout_minutes" type="number" min="1" max="15" step="1" placeholder="15">
+        <span class="hint">Hard ceiling per search, 1–15. Cindy caps a tool call at 15 minutes.</span>
+      </div>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Search defaults (override config.yaml in memory)</legend>
+    <div class="grid3">
+      <div class="field">
+        <span class="label">Market</span>
+        <select id="country">
+          <option value="">engine value</option>
+          <option value="SK">SK — Slovakia</option>
+          <option value="CZ">CZ — Czechia</option>
+          <option value="DE">DE — Germany</option>
+          <option value="EU">EU — cross-border</option>
+        </select>
+      </div>
+      <div class="field">
+        <span class="label">Top picks per report</span>
+        <input id="winners" type="number" min="0" max="20" step="1" placeholder="engine value">
+      </div>
+      <div class="field">
+        <span class="label">Max shops per search</span>
+        <input id="max_sites" type="number" min="0" max="30" step="1" placeholder="no cap">
+      </div>
+    </div>
+    <div class="grid3">
+      <div class="field">
+        <span class="label">Pages per shop</span>
+        <input id="pages_per_site" type="number" min="1" max="10" step="1" placeholder="engine value">
+      </div>
+      <div class="field">
+        <span class="label">Refinement rounds</span>
+        <input id="max_rounds" type="number" min="1" max="5" step="1" placeholder="engine value">
+        <span class="hint">1 is fastest and best without a fast model.</span>
+      </div>
+      <div class="field">
+        <span class="label">Product domain</span>
+        <select id="domain">
+          <option value="">auto-detect</option>
+          <option value="computer">computer</option>
+          <option value="phone">phone</option>
+          <option value="bike">bike</option>
+          <option value="car">car</option>
+          <option value="furniture">furniture</option>
+          <option value="generic">generic</option>
+        </select>
+      </div>
+    </div>
+    <div class="grid3">
+      <div class="field">
+        <span class="label">Listing detail pages</span>
+        <select id="detail_enrichment">
+          <option value="">engine value (on)</option>
+          <option value="on">read them — richer report, slower</option>
+          <option value="off">skip them — fastest</option>
+        </select>
+        <span class="hint">One page load per listing. Skipping keeps title and card price only.</span>
+      </div>
+      <div class="field">
+        <span class="label">When no model answers</span>
+        <select id="ranking_fallback">
+          <option value="">auto — keep scraped listings, unjudged</option>
+          <option value="off">off — empty result is the honest answer</option>
+          <option value="always">always — keep them even with a model</option>
+        </select>
+        <span class="hint">An empty report is worse than an honest unfiltered one.</span>
+      </div>
+      <div class="field">
+        <span class="label">Default condition</span>
+        <select id="condition_default">
+          <option value="">engine value</option>
+          <option value="any">any</option>
+          <option value="new">new</option>
+          <option value="used">used</option>
+          <option value="refurbished">refurbished</option>
+          <option value="open_box">open box</option>
+          <option value="marketplace">marketplace</option>
+        </select>
+      </div>
+      <div class="field"></div>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Model</legend>
+    <div class="grid3">
+      <div class="field">
+        <span class="label">Backend</span>
+        <select id="llm_mode">
+          <option value="">auto (local first)</option>
+          <option value="local">local only</option>
+          <option value="cloud">cloud only</option>
+          <option value="none">none — deterministic, no model at all</option>
+        </select>
+        <span class="hint">none is the safest for unattended runs: pure Python, no invented text.</span>
+      </div>
+      <div class="field">
+        <span class="label">Local endpoint</span>
+        <input id="llm_endpoint" type="text" placeholder="http://127.0.0.1:1234" autocomplete="off" spellcheck="false">
+      </div>
+      <div class="field">
+        <span class="label">Local model</span>
+        <input id="llm_model" type="text" placeholder="engine value" autocomplete="off" spellcheck="false">
+      </div>
+    </div>
+    <span class="hint">LM Studio: <code>http://127.0.0.1:1234</code>. Ollama: <code>http://127.0.0.1:11434</code>.
+      Cloud keys live in <code>engine/.env</code> and are never read by this page.</span>
+  </fieldset>
+
+  <fieldset>
+    <legend>Browser</legend>
+    <div class="grid3">
+      <div class="field">
+        <span class="label">Browser</span>
+        <select id="browser_id">
+          <option value="">auto-detect</option>
+          <option value="chrome">Google Chrome</option>
+          <option value="brave">Brave</option>
+          <option value="msedge">Microsoft Edge</option>
+          <option value="opera">Opera</option>
+          <option value="vivaldi">Vivaldi</option>
+          <option value="chromium">Chromium</option>
+          <option value="firefox">Firefox</option>
+        </select>
+      </div>
+      <div class="field">
+        <span class="label">Window</span>
+        <select id="browser_headless">
+          <option value="default">engine value</option>
+          <option value="headless">hidden (headless)</option>
+          <option value="visible">visible — watch it work</option>
+        </select>
+        <span class="hint">Visible is how you sign in to shops that need a login.</span>
+      </div>
+      <div class="field">
+        <span class="label">DevTools endpoint</span>
+        <input id="cdp_endpoint" type="text" placeholder="http://127.0.0.1:9222" autocomplete="off" spellcheck="false">
+        <span class="hint">Attach to a browser you started yourself.</span>
+      </div>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Defaults for unattended runs</legend>
+    <div class="grid3">
+      <div class="field">
+        <span class="label">Alert window (days)</span>
+        <input id="alerts_days" type="number" min="1" max="90" step="1" placeholder="7">
+      </div>
+      <div class="field">
+        <span class="label">Alert threshold (%)</span>
+        <input id="alerts_threshold_pct" type="number" min="0" max="90" step="0.5" placeholder="5">
+      </div>
+      <div class="field">
+        <span class="label">Watchlist alert (%)</span>
+        <input id="watchlist_alert_pct" type="number" min="0" max="90" step="0.5" placeholder="5">
+      </div>
+    </div>
+    <div class="grid">
+      <div class="field">
+        <span class="label">Keep unseen listings (days)</span>
+        <input id="prune_after_days" type="number" min="7" max="3650" step="1" placeholder="30">
+        <span class="hint">Only shops a run actually opened are pruned. 0/empty keeps the engine value.</span>
+      </div>
+      <div class="field">
+        <span class="label">Deals returned per search</span>
+        <input id="search_limit" type="number" min="1" max="50" step="1" placeholder="15">
+        <span class="hint">Keeps an automation's reply short without touching the report.</span>
+      </div>
+      <div class="field"></div>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Shops in this plugin</legend>
+    <div class="inline" style="margin-bottom:8px">
+      <button id="loadshops">Load shops</button>
+      <span class="hint" id="shopnote">Load to see the engine catalogue and switch shops on or off for this plugin.</span>
+    </div>
+    <div class="shops" id="shops"></div>
+    <span class="hint">Unchecked shops stay in <code>config.yaml</code> untouched; they are skipped for
+      plugin calls only. The engine's own CLI still honours its own file.</span>
+  </fieldset>
+
+  <fieldset>
+    <legend>Result</legend>
+    <div id="result" class="status">Not checked yet.</div>
+    <pre id="detail"></pre>
+  </fieldset>
+
+<script src="settings.js"></script>
+</body>

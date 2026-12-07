@@ -1,0 +1,43 @@
+version: 1
+site_id: bazos_cz
+base_url: https://www.bazos.cz
+status: validated
+last_verified: '2026-10-23'
+currency: CZK
+search:
+  url_template: https://www.bazos.cz/search.php?hledat={query}&rubriky=www&hlokalita=&humkreis=25&cenaod=&cenado=&Submit=Hledat&order=&kitx=ano
+  query_param: hledat
+  input_selector: '#hledat'
+  category_urls:
+    electronics: https://www.bazos.cz/search.php?hledat={query}&rubriky=www&hlokalita=&humkreis=25&cenaod=&cenado=&Submit=Hledat&order=&kitx=ano
+filters:
+  price_min:
+    url:
+      param: cenaod
+      value_map: {}
+    ui:
+      kind: input
+      selector: input[name="cenaod"]
+      value_map: {}
+    source: heuristic
+    confidence: 0.55
+    sample_value: cenaod Cena od Kč
+  price_max:
+    url:
+      param: cenado
+      value_map: {}
+    ui:
+      kind: input
+      selector: input[name="cenado"]
+      value_map: {}
+    source: heuristic
+    confidence: 0.55
+    sample_value: cenado Cena do Kč
+  extras: {}
+extraction:
+  item_selector: .inzeraty > div
+  title_selector: .nadpis a, a[href*='inzerat']
+  price_selector: span, b, strong
+  link_selector: .nadpis a, a[href*='inzerat']
+  image_selector: img
+notes: Found 100 result card(s) with .inzeraty > div.

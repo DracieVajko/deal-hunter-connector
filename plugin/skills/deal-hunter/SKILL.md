@@ -1,0 +1,64 @@
+---
+name: deal-hunter
+description: Find, compare and track marketplace listings in Slovakia, Czechia, Germany and the Netherlands through the Deal Hunter engine: search, stored history, price drops, watchlist targets and reports.
+metadata:
+  short-description: Search marketplaces for real deals
+---
+
+# Deal Hunter
+
+A real browser visits real shops (Alza, Bazos, Nay, Amazon.de, NKON, Ecoprodukt, eBay
+and more), pulls live listings, normalises prices to EUR including shipping, and asks a
+local or cloud model to judge them. Nothing here is a catalogue of fake products: a
+result is a listing that existed when the search ran, with a URL you can open.
+
+## Which tool, in what order
+
+1. **`deals_status`** — engine path, enabled shops, stored deals, browsers. Instant, no
+   network. Call it first when anything looks wrong, and when the user asks what you can see.
+2. **`deals_history`** — deals already stored from earlier searches. It is free and
+   instant, so try it before running a new search, especially for "what did we find" or
+   "anything cheap right now".
+3. **`deals_sites`** — the catalogue with enabled state and profile readiness. Use it to
+   answer "where can you look" and to pick ids for the `sites` argument.
+4. **`deals_search`** — the real search. Slow: a browser, several pages per shop, then
+   model judging. One or two minutes is normal.
+5. **`deals_reports`** — the written Markdown comparison from a search, when the user
+   wants the whole report rather than the few deals in the reply.
+6. **`deals_deal`** / **`deals_alerts`** / **`deals_watchlist`** — follow-up work on what
+   is already stored: one listing's price story, price drops and new lows, targets.
+
+## Running a search well
+
+- **Use the user's own words** in `prompt`, in their language. "Mini PC 32 GB RAM pod 500
+  eur" extracts better filters than "mini personal computer with thirty-two gigabytes".
+- **Leave filters out when the prompt already contains them.** Duplicating a price limit
+  in both places is how you get an empty result.
+- **Narrow before you widen.** If the user names a shop, pass `sites`. If a search comes
+  back empty and `deals_status` showed several shops, retry with `max_sites` or a wider
+  price range, not with a different prompt.
+- **Report honestly what came back.** The engine drops listings it judges as the wrong
+  product type; `filtered_out_count` tells you how many. Do not present a two-item result
+  as if it were a full market survey.
+- **Never invent prices, sellers or URLs.** Every field you quote must come from the tool
+  result.
+
+## When a search fails
+
+| Symptom | What it means | What to do |
+|---|---|---|
+| `deals_status` shows no healthy model, `deals_health` agrees | searches still run, but listings are only gathered, not judged | tell the user to start LM Studio/Ollama or add a cloud key; offer to search anyway |
+| `ENGINE_NOT_FOUND` | the engine folder moved | point the user at the plugin's settings page: engine folder |
+| `PYTHON_NOT_FOUND` / `PYTHON_IMPORT_ERROR` | wrong interpreter, or `pip install -r engine/requirements.txt` never ran | say which one the error names; do not guess a path |
+| `TIMEOUT` or a very long run | six shops with a cold local model | retry with `sites` or `max_sites` set, or raise the search time limit in settings |
+| empty result with `filtered_out_count` > 0 | everything found was the wrong product type | retry with a narrower, more concrete prompt |
+
+## Boundaries worth stating to the user
+
+- Markets are SK, CZ, DE and NL. Elsewhere the engine has no adapters.
+- Shops that need a login (eBay, Facebook Marketplace) need a one-time sign-in in the
+  engine's own browser profile; a fresh install starts signed out.
+- Price alerts and drops only know what earlier runs recorded. An empty `deals_alerts`
+  usually means "no data yet", not "no price moves".
+- `deals_watchlist add/remove` is the only lasting change this plugin makes. Ask before
+  writing to it, and only with a URL the user actually gave you.

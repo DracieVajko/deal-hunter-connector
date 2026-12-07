@@ -1,0 +1,618 @@
+{
+  "schemaVersion": 3,
+  "id": "deal-hunter",
+  "name": "Deal Hunter",
+  "description": "Find, compare and track real listings from Slovak, Czech, German and Dutch shops and marketplaces (Alza, Bazos, Nay, Amazon.de, NKON, Ecoprodukt, eBay and more). Searches with a local or cloud model, ranks by effective price including shipping, keeps a deal database with price history, and writes Markdown/JSON reports. Runs the Auto Deal Researcher engine that ships inside this plugin.",
+  "whenToUse": "Use when the user wants to find or compare a product they intend to buy, check what a marketplace currently offers, ask what was found earlier, look at price history or price drops for a listing, keep a watchlist with target prices, or read a previous search report. Markets: Slovakia, Czechia, Germany and the Netherlands, mostly second-hand and open-box electronics, appliances, auto parts, furniture and hobby gear.",
+  "version": "0.1.0",
+  "minCindyVersion": "0.1.143",
+  "entry": "main.js",
+  "command": "deals",
+  "readme": {
+    "en": "README.md"
+  },
+  "node": {
+    "entry": "node/worker.cjs",
+    "protocol": "json-rpc-stdio",
+    "lifecycle": "on-demand",
+    "idleTimeoutSeconds": 120
+  },
+  "tools": [
+    {
+      "name": "deals_status",
+      "description": "Diagnostic and orientation: engine path, configured shops, which model backends are set, how many deals are stored, which browsers are installed. No network, no browser, instant. Call this first when a search fails or when the user asks what the plugin can see.",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "deals_health",
+      "description": "Probe the configured model backends and the local browser, and say whether a search can run right now. Takes up to about a minute when a local model is not running. Use before a search if deals_status showed no healthy provider, or when the user asks why searching is slow or silent.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "local": {
+            "type": "boolean",
+            "description": "Probe local LM Studio / Ollama endpoints. Default true."
+          },
+          "cloud": {
+            "type": "boolean",
+            "description": "Probe configured cloud API keys. Default true."
+          }
+        }
+      }
+    },
+    {
+      "name": "deals_sites",
+      "description": "List the marketplace catalogue: which shops exist, which are enabled, which have a browser profile ready, and which need a login. Use when the user asks where you can look, or before narrowing a search with the sites argument.",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "deals_search",
+      "description": "Search the enabled shops for one request and return the ranked result: top picks with score, price and verdict, plus the paths of the written Markdown and JSON reports. Slow by nature: opens a real browser, one or more pages per shop, and asks a model to judge the listings. One or two minutes is normal, longer when several shops are involved.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "description": "What to buy, in the user's own words, e.g. \"Mini PC 32 GB RAM pod 500 eur\" or \"used iPhone 15 128 GB\". Keep their wording and language: the engine extracts filters from it."
+          },
+          "max_price": {
+            "type": "number",
+            "description": "Hard maximum in EUR. Leave out when the prompt already states it."
+          },
+          "min_price": {
+            "type": "number",
+            "description": "Hard minimum in EUR, to exclude accessories and spare parts."
+          },
+          "condition": {
+            "type": "string",
+            "enum": [
+              "any",
+              "new",
+              "used",
+              "refurbished",
+              "open_box",
+              "marketplace"
+            ],
+            "description": "Listing condition. Default any."
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "electronics",
+              "appliances",
+              "auto",
+              "home",
+              "hobby",
+              "general",
+              "any"
+            ],
+            "description": "Pin the product category instead of letting the model infer it."
+          },
+          "brand": {
+            "type": "string",
+            "description": "Brand filter, comma-separated for several."
+          },
+          "sites": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Shop ids from deals_sites to search instead of the automatic selection, e.g. [\"bazos\", \"alza\"]."
+          },
+          "country": {
+            "type": "string",
+            "description": "Preferred market: SK, CZ, DE or EU. Default from settings."
+          },
+          "max_sites": {
+            "type": "integer",
+            "description": "Cap the number of shops opened. Omit to let the engine use every suitable one."
+          },
+          "winners": {
+            "type": "integer",
+            "description": "How many top picks the report marks. Default 3."
+          },
+          "sort": {
+            "type": "string",
+            "enum": [
+              "relevance",
+              "price_asc",
+              "price_desc",
+              "newest"
+            ],
+            "description": "Listing order before judging. Default relevance."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Deprecated alias for max_deals; prefer the explicit name."
+          },
+          "backup": {
+            "type": "boolean",
+            "description": "Copy the deal database before the run (default true), so a run that finds nothing cannot prune real history. Copies live in engine/data/backup/, newest five kept."
+          },
+          "fresh": {
+            "type": "boolean",
+            "description": "Clear the scraped-page cache first (default true). The engine caches pages for an hour, including runs that scraped nothing, so a cached miss makes the next search return the same empty list without opening a browser. Set false only for repeated batch runs."
+          },
+          "ranking_fallback": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "off",
+              "always"
+            ],
+            "description": "What to do when nothing survives the model gate. auto (default): if no model answers, keep the scraped listings, sorted by price and marked unjudged, instead of returning zero. off: the engine's own gate decides. always: keep them even when a model answers."
+          },
+          "llm": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "local",
+              "cloud",
+              "none"
+            ],
+            "description": "Which model chain to use for judging. none = fully deterministic: no model call at all, queries from keywords, price order, heuristic report (fastest, no hallucination risk)."
+          },
+          "max_deals": {
+            "type": "integer",
+            "description": "How many ranked deals to return in the reply. Default 15; the full list stays in the report file."
+          }
+        },
+        "required": [
+          "prompt"
+        ]
+      }
+    },
+    {
+      "name": "deals_history",
+      "description": "Read deals already stored from earlier searches, newest first, with optional filters. This is the cheap way to answer \"what did we find\" without opening a browser. Also returns the most recent runs with their prompts.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string",
+            "description": "Substring of the listing title."
+          },
+          "site": {
+            "type": "string",
+            "description": "Shop id or part of it, e.g. bazos."
+          },
+          "condition": {
+            "type": "string",
+            "description": "new, used, refurbished, open_box."
+          },
+          "min_price": {
+            "type": "number",
+            "description": "Minimum EUR price."
+          },
+          "max_price": {
+            "type": "number",
+            "description": "Maximum EUR price."
+          },
+          "since_days": {
+            "type": "integer",
+            "description": "Only deals seen in the last N days. 0 means any age."
+          },
+          "sort": {
+            "type": "string",
+            "enum": [
+              "last_seen",
+              "first_seen",
+              "price_asc",
+              "price_desc"
+            ],
+            "description": "Default last_seen."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Deprecated alias for max_deals; prefer the explicit name."
+          },
+          "runs": {
+            "type": "integer",
+            "description": "How many recent runs to include. Default 5, 0 for none."
+          },
+          "max_deals": {
+            "type": "integer",
+            "description": "How many matching deals to return. Default 20."
+          }
+        }
+      }
+    },
+    {
+      "name": "deals_deal",
+      "description": "One stored deal by URL: its row, its price history, its trend and any alert rule attached. Use when the user points at a specific listing or asks whether the price moved since it was found.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Exact listing URL as stored, from deals_history or a report."
+          },
+          "days": {
+            "type": "integer",
+            "description": "History window in days. Default 30."
+          }
+        },
+        "required": [
+          "url"
+        ]
+      }
+    },
+    {
+      "name": "deals_alerts",
+      "description": "Price intelligence over the stored database: drops in the window, new lows, suspected fake promotions, user alert rules, deals below a price and deals near a target price. Only reports what the database has seen, so an empty result can mean no data rather than no deals.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "integer",
+            "description": "Price-drop window in days. Default 7."
+          },
+          "threshold_pct": {
+            "type": "number",
+            "description": "Minimum drop to report, in percent. Default 5."
+          },
+          "low_days": {
+            "type": "integer",
+            "description": "Window for new lows and fake-promo checks. Default 30."
+          },
+          "below_price": {
+            "type": "number",
+            "description": "Also list every deal whose effective price is at or below this EUR amount."
+          },
+          "target_price": {
+            "type": "number",
+            "description": "Also list deals within margin_pct of this price."
+          },
+          "margin_pct": {
+            "type": "number",
+            "description": "Tolerance around target_price, in percent. Default 5."
+          }
+        }
+      }
+    },
+    {
+      "name": "deals_watchlist",
+      "description": "The user's watchlist with target prices: list items, add a listing, remove one, read the price trend of a watched item, or check it now (re-reads the live price, records a sighting and reports whether the target was reached). Adding needs the exact URL and is the only lasting change this plugin makes on the user's behalf besides a check.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "list",
+              "add",
+              "remove",
+              "trend",
+              "check"
+            ],
+            "description": "Default list. check re-reads the current price of every watched listing (or one url) in the engine's browser, records a price sighting, and says which items reached their target."
+          },
+          "url": {
+            "type": "string",
+            "description": "Listing URL. Required for add, remove and trend."
+          },
+          "title": {
+            "type": "string",
+            "description": "Display title when adding. Omit to reuse the URL."
+          },
+          "target_price": {
+            "type": "number",
+            "description": "Alert when the price reaches this EUR amount. 0 means no target."
+          },
+          "condition": {
+            "type": "string",
+            "description": "Condition to match when adding."
+          },
+          "category": {
+            "type": "string",
+            "description": "Category when adding."
+          },
+          "days": {
+            "type": "integer",
+            "description": "Trend window for action=trend. Default 30."
+          },
+          "max_items": {
+            "type": "integer",
+            "description": "How many watchlist items to return for action=list. Default 50."
+          }
+        }
+      }
+    },
+    {
+      "name": "deals_reports",
+      "description": "List the reports written by earlier searches, newest first, and optionally return the text of one. Use after deals_search when the user wants the full comparison rather than the few deals in the reply.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "read": {
+            "type": "boolean",
+            "description": "Also return the report text. Defaults to the newest Markdown report."
+          },
+          "path": {
+            "type": "string",
+            "description": "Exact report path from the list. Relative names resolve inside the report folder."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Deprecated alias for max_files; prefer the explicit name."
+          },
+          "max_chars": {
+            "type": "integer",
+            "description": "Truncate the returned text. Default 20000."
+          },
+          "max_files": {
+            "type": "integer",
+            "description": "How many report files to list. Default 10."
+          }
+        }
+      }
+    },
+    {
+      "name": "deals_cache",
+      "description": "Inspect or clear the engine's response cache of scraped pages. An empty search result is sometimes a stale cache entry from an interrupted earlier run, so check stats first and clear only when the same request keeps returning nothing. Does not touch stored deals or reports.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "stats",
+              "clear"
+            ],
+            "description": "stats shows entries, cached deal count, directory and TTL. clear empties it. Default stats."
+          }
+        }
+      }
+    },
+    {
+      "name": "deals_prices",
+      "description": "Price-tracking state, and how to make alerts meaningful. stats reports how many price observations exist; backfill writes one baseline sighting per stored listing that has none, using the price already in the database (it invents nothing). A drop needs two sightings of the same listing on different days, so an empty price history makes every alert answer zero.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "stats",
+              "backfill"
+            ],
+            "description": "stats (default) or backfill. Backfill is safe to repeat: listings that already have history are skipped."
+          }
+        }
+      }
+    },
+    {
+      "name": "deals_login",
+      "description": "Which shops need a sign-in, and how to sign in once. status lists the shops that require a login, which already have saved cookies, and whether a browser of the user's own is reachable over CDP (in which case its logins are used automatically). open launches a visible browser at the shop's sign-in page, waits for the human, then stores the cookies so later searches reuse them. forget removes a saved session.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "status",
+              "open",
+              "forget"
+            ],
+            "description": "status (default) | open | forget"
+          },
+          "site": {
+            "type": "string",
+            "description": "Shop id from deals_sites (e.g. ebay, facebook). Required for open and forget."
+          },
+          "seconds": {
+            "type": "integer",
+            "description": "How long the visible window stays open for signing in, 30-840. Default 240."
+          }
+        }
+      }
+    },
+    {
+      "name": "deals_configure",
+      "description": "Read-modify-write this plugin's own settings: engine folder, interpreter, search defaults, model endpoint, browser and which shops take part. Values are applied in memory to the following calls and never rewrite the engine's config.yaml. Use empty strings or reset=true to fall back to the engine's own values. Call deals_status afterwards to confirm what took effect.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "engine_dir": {
+            "type": "string",
+            "description": "Folder containing src/cli/app.py. Empty uses the engine bundled inside the plugin."
+          },
+          "python_exe": {
+            "type": "string",
+            "description": "Interpreter to run the engine. Empty uses python/python3 from PATH."
+          },
+          "config_file": {
+            "type": "string",
+            "description": "Engine config file, relative to the engine folder. Empty means config.yaml."
+          },
+          "log_level": {
+            "type": "string",
+            "enum": [
+              "WARNING",
+              "INFO",
+              "DEBUG"
+            ],
+            "description": "Engine log verbosity; INFO is the default and what keeps a long search visibly alive."
+          },
+          "search_timeout_minutes": {
+            "type": "integer",
+            "description": "Hard ceiling for one search, 1 to 15. Default 15."
+          },
+          "country": {
+            "type": "string",
+            "description": "Preferred market: SK, CZ, DE or EU. Empty keeps the engine value."
+          },
+          "winners": {
+            "type": "integer",
+            "description": "How many top picks a report marks."
+          },
+          "max_sites": {
+            "type": "integer",
+            "description": "Cap the shops opened per search. 0 or empty means no cap."
+          },
+          "pages_per_site": {
+            "type": "integer",
+            "description": "Result pages read per shop."
+          },
+          "max_rounds": {
+            "type": "integer",
+            "description": "Refinement rounds per search; 1 is fastest and is a sane default without a model."
+          },
+          "domain": {
+            "type": "string",
+            "description": "Force a product domain (bike, computer, phone, car, furniture, generic). Empty auto-detects."
+          },
+          "condition_default": {
+            "type": "string",
+            "enum": [
+              "any",
+              "new",
+              "used",
+              "refurbished",
+              "open_box",
+              "marketplace"
+            ],
+            "description": "Default condition applied when a request does not state one."
+          },
+          "llm_mode": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "local",
+              "cloud",
+              "none"
+            ],
+            "description": "Default for searches. none means fully deterministic: the engine never calls a model."
+          },
+          "llm_endpoint": {
+            "type": "string",
+            "description": "Local model endpoint, e.g. http://127.0.0.1:1234 for LM Studio or http://127.0.0.1:11434 for Ollama."
+          },
+          "llm_model": {
+            "type": "string",
+            "description": "Local model id. Empty keeps the engine's choice."
+          },
+          "browser_id": {
+            "type": "string",
+            "description": "Browser to drive: chrome, brave, msedge, opera, vivaldi, chromium, firefox. Empty auto-detects."
+          },
+          "browser_headless": {
+            "type": "string",
+            "enum": [
+              "default",
+              "headless",
+              "visible"
+            ],
+            "description": "Run the browser hidden or visibly, so the user can watch or sign in. default keeps the engine value."
+          },
+          "cdp_endpoint": {
+            "type": "string",
+            "description": "DevTools endpoint to attach to an already-running browser, e.g. http://127.0.0.1:9222."
+          },
+          "shops_enable": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Shop ids to switch on for this plugin, e.g. [\"bazos\", \"nay\"]. Ids come from deals_sites."
+          },
+          "shops_disable": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Shop ids to switch off for this plugin."
+          },
+          "reset": {
+            "type": "boolean",
+            "description": "Remove the listed settings instead of setting them, falling back to the engine's values."
+          },
+          "detail_enrichment": {
+            "type": "string",
+            "enum": [
+              "default",
+              "on",
+              "off"
+            ],
+            "description": "Read each listing's detail page for description and location (slower, richer) or skip it (much faster). default keeps the engine value; off sets ADS_BAZOS_DETAILS=0 for the call."
+          },
+          "ranking_fallback": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "off",
+              "always"
+            ],
+            "description": "Default for searches: auto keeps scraped listings when no model answers, off keeps the engine's gate, always keeps them regardless."
+          },
+          "alerts_days": {
+            "type": "integer",
+            "description": "Default window for deals_alerts in days (default 7)."
+          },
+          "alerts_threshold_pct": {
+            "type": "number",
+            "description": "Default minimum price drop in percent for deals_alerts (default 5)."
+          },
+          "watchlist_alert_pct": {
+            "type": "number",
+            "description": "Default alert threshold when adding a watchlist item (default 5)."
+          },
+          "search_limit": {
+            "type": "integer",
+            "description": "Default number of ranked deals returned by deals_search (default 15)."
+          },
+          "prune_after_days": {
+            "type": "integer",
+            "description": "How many days a listing may stay unseen before it is deleted, per searched shop (default 30, from engine config). Pruning only ever touches shops a run actually opened."
+          }
+        }
+      }
+    }
+  ],
+  "setup": {
+    "requires": []
+  },
+  "recommendations": [
+    {
+      "id": "find-best-offer",
+      "label": "Nájdi najlepšiu ponuku na to, čo chcem kúpiť",
+      "prompt": "Spýtaj sa ma, čo chcem kúpiť a za akú cenu. Potom zavolaj nástroj deal-hunter deals_status, aby si videl, ktoré obchody sú zapnuté, a deal-hunter deals_search s mojou požiadavkou v mojich vlastných slovách a s max_sites 3. Výsledok zhrň ako krátky zoznam: názov, cena v EUR, obchod, stav a odkaz. Ak nič nesedí, povedz to a navrhni širší rozpočet alebo iné obchody. Nič nekupuj a nič nezapisuj do watchlistu bez môjho súhlasu."
+    },
+    {
+      "id": "morning-price-check",
+      "label": "Ranná kontrola cien a poklesov",
+      "prompt": "Zavolaj deal-hunter deals_status a deals_alerts s days 3 a threshold_pct 5. Ak sú v dátume nejaké poklesy, nové minimá alebo podozrivé akcie, vymenuj ich s odkazom a cenou. Ak je databáza prázdna alebo bez histórie, napíš to jednou vetou a nič nevymýšľaj. Nepúšťaj nový search, ak o to nepožiadam."
+    },
+    {
+      "id": "check-my-limit",
+      "label": "Skontroluj, čo je pod mojím limitom",
+      "prompt": "Zavolaj deal-hunter deals_watchlist s action list. Ak je zoznam prázdny, spýtaj sa ma, ktorú ponuku mám sledovať, a ponúkni, že ju pridám s cieľovou cenou. Ak nie je prázdny, zavolaj deal-hunter deals_alerts s below_price rovnajúcim sa mojej cieľovej cene a vymenuj, čo je pod ňou. Zmeny v watchliste rob iba po mojom súhlase."
+    },
+    {
+      "id": "read-last-report",
+      "label": "Prečítaj mi posledný report",
+      "prompt": "Zavolaj deal-hunter deals_reports s read true a limit 3. Zhrň najnovší report: čo sa hľadalo, koľko ponúk prešlo, traja najlepší kandidáti s cenou a odkazom, a čo engine odfiltroval a prečo. Ak report neexistuje, povedz to a navrhni nový search."
+    },
+    {
+      "id": "set-up-shops",
+      "label": "Nastav obchody a model pre hľadanie",
+      "prompt": "Zavolaj deal-hunter deals_status a deals_health. Zhrň, ktoré obchody sú zapnuté, ktorý model odpovedá a ktorý browser je k dispozícii. Ak model neodpovedá, povedz mi, čo mám spustiť (LM Studio alebo Ollama). Potom sa ma spýtaj, ktoré obchody chcem zapnúť alebo vypnúť, a zmeny zapíš cez deal-hunter deals_configure s shops_enable alebo shops_disable. Nakoniec over výsledok cez deals_status."
+    }
+  ],
+  "settingsHtml": "settings.html",
+  "skill": {
+    "items": [
+      {
+        "dir": "skills/deal-hunter",
+        "name": "deal-hunter",
+        "description": "Find, compare and track marketplace listings in Slovakia, Czechia, Germany and the Netherlands through the Deal Hunter engine: search, stored history, price drops, watchlist targets and reports."
+      }
+    ]
+  }
+}

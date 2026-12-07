@@ -1,0 +1,30 @@
+# live user data - never committed
+state/
+engine/data/
+engine/browser_profile/
+engine/deals.db
+*.db
+scheduled.log
+
+# secrets / local
+.env
+*.env
+*.cindy
+
+# python / node
+__pycache__/
+*.pyc
+node_modules/
+
+# tools
+.desloppify/
+scorecard.png
+query.json
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+.claude/
+*.log
