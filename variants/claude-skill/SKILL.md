@@ -40,6 +40,12 @@ result is a listing that existed when the search ran, with a URL you can open.
 - **Report honestly what came back.** The engine drops listings it judges as the wrong
   product type; `filtered_out_count` tells you how many. Do not present a two-item result
   as if it were a full market survey.
+- **Always give the link.** Every listing you mention, kept or not, carries its url from
+  `deals[].url` or `candidates[].url` in the same row, paragraph or bullet. `candidates`
+  holds every listing the search saw with `status` and the reason it was dropped, and the
+  same table is written to `candidates_md_path`. A price list without links is not an
+  answer: the user cannot open, compare or buy anything from it. This holds when every
+  listing was rejected, when the report is empty, and when you only quote one item.
 - **Never invent prices, sellers or URLs.** Every field you quote must come from the tool
   result.
 

@@ -745,6 +745,84 @@ def _backup_database(engine: Engine, keep: int = 5) -> str | None:
         return None
 
 
+def _candidate_rows(
+    scraped: list[dict], kept: list[dict], filtered: list[dict]
+) -> list[dict]:
+    """Every listing the search saw, with its link and what became of it.
+
+    A search that keeps nothing has still found adverts a person can open. The
+    report only lists what survived ranking, so when the model rejects the batch
+    the links vanished and the answer could describe the market but not point at
+    one advert. Each row therefore carries the url, the price and a status, plus
+    the engine's reason when it recorded one.
+    """
+    reasons = {
+        row.get("url"): row.get("reason") for row in filtered or [] if row.get("url")
+    }
+    kept_urls = {row.get("url") for row in kept or [] if row.get("url")}
+    rows = []
+    seen: set[str] = set()
+    for row in scraped or []:
+        url = row.get("url")
+        # The ranking layer records the same listing on every pass it makes, so
+        # the raw list repeats urls; a candidate list with duplicates is noise.
+        if not url or url in seen:
+            continue
+        seen.add(url)
+        status = "kept" if url in kept_urls else "not_kept"
+        rows.append(
+            {
+                **row,
+                "status": status,
+                "reason": reasons.get(url)
+                or (
+                    ""
+                    if status == "kept"
+                    else "Dropped before the report; read the listing yourself."
+                ),
+            }
+        )
+    rows.sort(key=lambda item: (item.get("price_eur") or 0))
+    return rows
+
+
+def _write_candidates(outcome, rows: list[dict]) -> dict:
+    """Write the candidate list next to the report so the links outlive the chat."""
+    if not rows or not getattr(outcome, "json_path", None):
+        return {}
+    base = Path(outcome.json_path)
+    md_path = base.with_name(f"{base.stem}-candidates.md")
+    json_path = base.with_name(f"{base.stem}-candidates.json")
+    lines = [
+        "# Candidates",
+        "",
+        f"{len(rows)} listings this search saw, kept or not. "
+        "Kept ones are in the report; the rest are here with their links.",
+        "",
+        "| Price | Status | Listing | Shop | Note |",
+        "|---|---|---|---|---|",
+    ]
+    for row in rows:
+        mark = "kept" if row.get("status") == "kept" else "not kept"
+        price = row.get("price_eur")
+        price_text = f"{price:.0f} €" if isinstance(price, (int, float)) else "?"
+        title = (row.get("title") or "listing").replace("|", "/")
+        note = (row.get("reason") or "").replace("|", "/")
+        lines.append(
+            f"| {price_text} | {mark} | [{title}]({row.get('url')}) | "
+            f"{row.get('site_name') or ''} | {note} |"
+        )
+    try:
+        md_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        json_path.write_text(
+            json.dumps(rows, indent=2, ensure_ascii=False), encoding="utf-8"
+        )
+    except OSError as exc:
+        logger.warning("Could not write the candidate list: %s", exc)
+        return {}
+    return {"md_path": str(md_path), "json_path": str(json_path)}
+
+
 def tool_search(engine: Engine, args: dict) -> dict:
     prompt = (args.get("prompt") or "").strip()
     if not prompt:
@@ -844,6 +922,10 @@ def tool_search(engine: Engine, args: dict) -> dict:
     # Every search is a price observation. Record it, or price tracking can
     # never have a second data point and every alert stays at zero forever.
     sightings = _record_sightings(engine, deals) if deals else 0
+    candidates = _candidate_rows(
+        ranking_state.scraped, deals, payload.get("filtered_out") or []
+    )
+    candidate_paths = _write_candidates(outcome, candidates)
     return {
         "prompt": prompt,
         "deal_count": outcome.deal_count,
@@ -862,7 +944,12 @@ def tool_search(engine: Engine, args: dict) -> dict:
         "deterministic": deterministic,
         "model_calls_blocked": ranking_state.blocked_calls,
         "ranking": ranking_state.as_dict(),
-        "scraped_samples": ranking_state.scraped[:10],
+        # Every listing the search saw, each with its link, so an empty report
+        # never means an answer without anything to open.
+        "candidates": candidates,
+        "candidates_total": len(candidates),
+        "candidates_md_path": candidate_paths.get("md_path"),
+        "candidates_json_path": candidate_paths.get("json_path"),
     }
 
 

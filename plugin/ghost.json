@@ -5,7 +5,7 @@
   "description": "Find, compare and track real listings from Slovak, Czech, German and Dutch shops and marketplaces such as Alza, Bazos, Nay, Amazon.de, NKON and eBay. Searches with a local or cloud model, ranks by effective price including shipping, keeps price history, and writes Markdown or JSON reports.",
   "whenToUse": "Use when the user wants to find or compare a product they intend to buy, check what a marketplace currently offers, ask what was found earlier, look at price history or price drops for a listing, keep a watchlist with target prices, or read a previous search report.",
   "icon": "assets/icon.png",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "minCindyVersion": "0.1.143",
   "entry": "main.js",
   "command": "deals",
@@ -54,7 +54,7 @@
     },
     {
       "name": "deals_search",
-      "description": "Search the enabled shops for one request and return the ranked result: top picks with score, price and verdict, plus the paths of the written Markdown and JSON reports. Slow by nature: opens a real browser, one or more pages per shop, and asks a model to judge the listings. One or two minutes is normal, longer when several shops are involved.",
+      "description": "Search the enabled shops for one request and return the ranked result: top picks with score, price and verdict, plus the paths of the written Markdown and JSON reports. Slow by nature: opens a real browser, one or more pages per shop, and asks a model to judge the listings. One or two minutes is normal, longer when several shops are involved. Returns `candidates`: every listing the search saw, kept or not, each with its url, price and why it was dropped, plus a candidates.md/json written beside the report. Always link the ones you quote.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -616,5 +616,5 @@
       }
     ]
   },
-  "releaseNotes": "The plugin is self-contained. The bridge and the engine it runs now ship inside the package instead of being resolved from the source tree, so an installed copy no longer fails with ENGINE_CRASHED on the first tool. The worker tries the packaged bridge first and still accepts the repository layout, the bridge finds the manifest in either place, and the packaged engine config writes its database, reports and browser profile to the install root so a plugin update does not delete them. tools/sync_payload.py keeps the copy in step and fails when it is stale."
+  "releaseNotes": "Every search now hands back its links. The result carries `candidates`: all listings the search saw, kept or not, each with its url, price, shop and the reason it was dropped, and the same list is written as candidates.md/json beside the report. Before, a search whose ranking rejected the batch returned zero deals and no urls at all, so the answer could describe the market but not point at a single advert."
 }
