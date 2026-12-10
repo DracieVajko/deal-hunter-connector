@@ -27,6 +27,7 @@ Status values: **upstream-pending** (not yet ported), **connector-only** (delibe
 | 15 | Scheduler test's hardcoded "not due" date made relative | `tests/test_scheduler_service.py` | `next_run_at="2026-12-01…"` was a time bomb: once the calendar passed it the job became due and the test failed on a machine with a later clock. | upstream-pending |
 | 16 | `WatchlistManager.record_check()` added | `src/history/watchlist.py`, bridge, tests | A watch could only ever hold the target it was created with: no way to write a check result back. The bridge's new `watchlist check` action reads the live price with the engine's own page reader and records it. | connector-only |
 | 17 | Price-tracking behaviour corrected from the connector side | (bridge, not engine) | The engine records a sighting only when `save_deal` receives a run id, which its pipeline never passes. Until this is fixed upstream, `bridge/deal_hunter_bridge.py` records the sighting and withholds single-observation "new lows". | upstream-pending |
+| 18 | `tests/test_layering.py` reads its sources relative to the test file | `tests/test_layering.py` | Both tests opened `src/...` relative to the working directory, so the suite failed whenever it was started from the connector root (`pytest engine`) even though the code was correct. | upstream-pending |
 
 ## Refreshing the copy
 
