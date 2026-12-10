@@ -4,7 +4,8 @@
   "name": "Deal Hunter",
   "description": "Find, compare and track real listings from Slovak, Czech, German and Dutch shops and marketplaces such as Alza, Bazos, Nay, Amazon.de, NKON and eBay. Searches with a local or cloud model, ranks by effective price including shipping, keeps price history, and writes Markdown or JSON reports.",
   "whenToUse": "Use when the user wants to find or compare a product they intend to buy, check what a marketplace currently offers, ask what was found earlier, look at price history or price drops for a listing, keep a watchlist with target prices, or read a previous search report.",
-  "version": "0.1.1",
+  "icon": "assets/icon.png",
+  "version": "0.1.2",
   "minCindyVersion": "0.1.143",
   "entry": "main.js",
   "command": "deals",
@@ -615,5 +616,5 @@
       }
     ]
   },
-  "releaseNotes": "Dependency floors raised so the bridge installs without known advisories: certifi to the release that drops the emSign root, idna past the CVE-2024-3651 fix, and black on a patched version. No tool behaviour changes."
+  "releaseNotes": "Follow-up to 0.1.1, which the market refused for missing an icon. The plugin now ships a 256x256 icon declared in the manifest, and the bundled skill frontmatter quotes its description so the packer parses it. The dependency floors from 0.1.1 stay: certifi without the emSign root, idna past CVE-2024-3651 and a patched black."
 }
