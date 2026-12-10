@@ -36,9 +36,13 @@ A live search is opt-in because it needs a browser and a model:
 python tools/check_bridge.py --with-search
 ```
 
-The package artifact is built, not signed:
+The package artifact is built, not signed. The bridge and the engine are copied into
+`plugin/` first: a package is a zip of that folder alone, so anything the worker runs has to
+be inside it, and both copies are committed so a checkout packages without extra steps.
 
 ```bash
+python tools/sync_payload.py                 # plugin/bridge + plugin/engine
+python tools/sync_payload.py --check         # fail if the copies are stale
 python tools/build_package.py                # plugin/deal-hunter-<version>.cindy
 ```
 

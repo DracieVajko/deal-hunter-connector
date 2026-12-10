@@ -1538,7 +1538,22 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-MANIFEST_PATH = Path(__file__).resolve().parent.parent / "plugin" / "ghost.json"
+def manifest_path() -> Path:
+    """The plugin manifest, whether the bridge runs from the repository or from
+    an installed package.
+
+    In the repository the bridge sits beside `plugin/`, so the manifest is one
+    level up and back down; a package ships the bridge inside `plugin/`, so the
+    manifest is simply one level up. Nothing here guesses at content: a path is
+    used only when the file exists.
+    """
+    base = Path(__file__).resolve().parent.parent
+    for candidate in (base / "plugin" / "ghost.json", base / "ghost.json"):
+        if candidate.is_file():
+            return candidate
+    return base / "plugin" / "ghost.json"
+
+
 _SCHEMAS_CACHE: dict[str, dict] | None = None
 
 
@@ -1555,7 +1570,7 @@ def tool_schemas() -> dict[str, dict]:
         return _SCHEMAS_CACHE
     schemas: dict[str, dict] = {}
     try:
-        manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+        manifest = json.loads(manifest_path().read_text(encoding="utf-8"))
         for entry in manifest.get("tools", []):
             name = entry.get("name", "")
             verb = name[len("deals_"):] if name.startswith("deals_") else name

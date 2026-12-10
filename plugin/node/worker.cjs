@@ -22,9 +22,19 @@
 
 const readline = require('node:readline');
 const path = require('node:path');
+const fs = require('node:fs');
 const { spawn } = require('node:child_process');
 
-const BRIDGE_PATH = path.resolve(__dirname, '..', '..', 'bridge', 'deal_hunter_bridge.py');
+/* The bridge ships inside the package next to node/, so it resolves one level
+ * up. The second candidate is the repository layout, where bridge/ sits beside
+ * plugin/ and the package is assembled by tools/sync_payload.py; running from a
+ * checkout keeps working without that copy.
+ */
+const BRIDGE_CANDIDATES = [
+  path.resolve(__dirname, '..', 'bridge', 'deal_hunter_bridge.py'),
+  path.resolve(__dirname, '..', '..', 'bridge', 'deal_hunter_bridge.py'),
+];
+const BRIDGE_PATH = BRIDGE_CANDIDATES.find((candidate) => fs.existsSync(candidate)) || BRIDGE_CANDIDATES[0];
 const MAX_STDOUT_BYTES = 16 * 1024 * 1024;
 const MAX_STDERR_LINE = 4000;
 const PROGRESS_INTERVAL_MS = 1000;

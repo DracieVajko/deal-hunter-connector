@@ -1,0 +1,373 @@
+# Packaged copy. Written by tools/sync_payload.py from engine/config.yaml.
+# Database, reports and the browser profile live in the plugin install root,
+# outside this folder, so a plugin update does not delete them.
+search:
+  sources: true
+  source_count: 5
+  concurrency: 3
+  websites:
+    # --- verified / adapter-backed -------------------------------------
+    - name: "alza"
+      base_url: "https://www.alza.sk"
+      enabled: true
+      adapter_class: "alza"
+      categories: ["electronics", "appliances"]
+      conditions: ["new", "open_box"]
+      country: "SK"
+      currency: "EUR"
+    - name: "bazos"
+      base_url: "https://www.bazos.sk"
+      enabled: true
+      adapter_class: "bazos"
+      categories: ["electronics", "appliances", "auto", "general", "home", "hobby"]
+      conditions: ["used"]
+      country: "SK"
+      currency: "EUR"
+
+    # --- blocked / login-only ------------------------------------------
+    - name: "backmarket"
+      base_url: "https://www.backmarket.sk"
+      enabled: false
+      adapter_class: "backmarket"
+      categories: ["electronics"]
+      conditions: ["refurbished"]
+      country: "SK"
+      currency: "EUR"
+    - name: "ebay"
+      base_url: "https://www.ebay.de"
+      enabled: true
+      adapter_class: "ebay"
+      categories: ["electronics", "appliances", "auto", "general", "home", "hobby"]
+      conditions: ["used", "refurbished", "new", "open_box"]
+      requires_login: true
+      country: "DE"
+      currency: "EUR"
+    - name: "facebook"
+      base_url: "https://www.facebook.com/marketplace"
+      enabled: false
+      adapter_class: "facebook"
+      categories: ["electronics", "appliances", "auto", "general", "home", "hobby"]
+      conditions: ["used", "marketplace"]
+      requires_login: true
+      country: "EU"
+      currency: "EUR"
+
+    # --- planned: enable after `discover_sites.py` writes a validated
+    # --- profile, or after an adapter is registered --------------------
+    - name: "mall"
+      base_url: "https://www.mall.sk"
+      enabled: false
+      adapter_class: "mall"
+      categories: ["electronics", "appliances", "auto", "general", "home", "hobby"]
+      conditions: ["new", "open_box"]
+      country: "SK"
+      currency: "EUR"
+    - name: "nay"
+      base_url: "https://www.nay.sk"
+      enabled: true
+      adapter_class: "nay"
+      categories: ["electronics", "appliances"]
+      conditions: ["new", "open_box"]
+      country: "SK"
+      currency: "EUR"
+    - name: "heureka"
+      base_url: "https://www.heureka.sk"
+      enabled: false
+      adapter_class: "heureka"
+      categories: ["electronics", "appliances", "auto", "general", "home", "hobby"]
+      conditions: ["new", "used", "refurbished"]
+      country: "SK"
+      currency: "EUR"
+    - name: "idealo"
+      base_url: "https://www.idealo.de"
+      enabled: false
+      adapter_class: "idealo"
+      categories: ["electronics", "appliances", "auto"]
+      conditions: ["new", "used", "refurbished"]
+      country: "DE"
+      currency: "EUR"
+    - name: "aukro"
+      base_url: "https://aukro.cz"
+      enabled: false
+      adapter_class: "aukro"
+      categories: ["electronics", "appliances", "auto", "general", "home", "hobby"]
+      conditions: ["new", "used", "refurbished", "open_box"]
+      country: "CZ"
+      currency: "CZK"
+    - name: "bazos_cz"
+      base_url: "https://www.bazos.cz"
+      enabled: false
+      adapter_class: "bazos"
+      categories: ["electronics", "appliances", "auto", "general", "home", "hobby"]
+      conditions: ["used"]
+      country: "CZ"
+      currency: "CZK"
+    - name: "amazon_de"
+      base_url: "https://www.amazon.de"
+      enabled: true
+      adapter_class: "amazon"
+      categories: ["electronics", "appliances", "auto", "general", "home", "hobby"]
+      conditions: ["new", "used", "refurbished", "open_box"]
+      country: "DE"
+      currency: "EUR"
+    - name: "nkon_nl"
+      base_url: "https://www.nkon.nl"
+      enabled: true
+      adapter_class: "nkon_nl"
+      categories: ["electronics", "hobby"]
+      conditions: ["new", "used", "refurbished"]
+      country: "NL"
+      currency: "EUR"
+    - name: "ecoprodukt_sk"
+      base_url: "https://ecoprodukt.sk"
+      enabled: true
+      adapter_class: "ecoprodukt_sk"
+      categories: ["electronics", "home", "hobby"]
+      conditions: ["new", "used", "open_box"]
+      country: "SK"
+      currency: "EUR"
+    - name: "solaro_sk"
+      base_url: "https://solaro.sk"
+      enabled: false
+      adapter_class: "solaro_sk"
+      categories: ["electronics", "home", "hobby"]
+      conditions: ["new"]
+      country: "SK"
+      currency: "EUR"
+    - name: "alza_cz"
+      base_url: "https://www.alza.cz"
+      enabled: false
+      adapter_class: "alza"
+      categories: ["electronics", "appliances"]
+      conditions: ["new", "open_box"]
+      country: "CZ"
+      currency: "CZK"
+    - name: "aliexpress"
+      base_url: "https://www.aliexpress.com"
+      enabled: false
+      adapter_class: "aliexpress"
+      categories: ["electronics", "appliances", "auto", "general", "home", "hobby"]
+      conditions: ["new"]
+      country: "EU"
+      currency: "EUR"
+    - name: "prisiel"
+      base_url: "https://www.prisiel.sk"
+      enabled: false
+      adapter_class: "prisiel"
+      categories: ["electronics"]
+      conditions: ["new", "used"]
+      country: "SK"
+      currency: "EUR"
+    - name: "bazar_sk"
+      base_url: "https://www.bazar.sk"
+      enabled: false
+      adapter_class: "bazar_sk"
+      categories: ["electronics", "appliances", "auto", "general", "home", "hobby"]
+      conditions: ["used"]
+      country: "SK"
+      currency: "EUR"
+    - name: "sreality"
+      base_url: "https://www.sreality.cz"
+      enabled: false
+      adapter_class: "sreality"
+      categories: ["general"]
+      conditions: ["new", "used"]
+      country: "CZ"
+      currency: "CZK"
+    - name: "mimibazar"
+      base_url: "https://www.mimibazar.sk"
+      enabled: false
+      adapter_class: "mimibazar"
+      categories: ["electronics", "appliances", "auto", "general", "home", "hobby"]
+      conditions: ["used"]
+      country: "SK"
+      currency: "EUR"
+
+    # --- auto markets: Slovakia ------------------------------------------
+    - name: "autobazar_sk"
+      base_url: "https://www.autobazar.sk"
+      enabled: false
+      adapter_class: "autobazar"
+      categories: ["auto"]
+      conditions: ["used", "new"]
+      country: "SK"
+      currency: "EUR"
+    - name: "autobazar_eu"
+      base_url: "https://www.autobazar.eu"
+      enabled: false
+      adapter_class: "autobazar"
+      categories: ["auto"]
+      conditions: ["used", "new"]
+      country: "EU"
+      currency: "EUR"
+
+    # --- auto markets: Czech Republic ------------------------------------
+    - name: "autobazar_cz"
+      base_url: "https://www.autobazar.cz"
+      enabled: false
+      adapter_class: "autobazar"
+      categories: ["auto"]
+      conditions: ["used", "new"]
+      country: "CZ"
+      currency: "EUR"
+
+    # --- auto markets: Germany -------------------------------------------
+    - name: "mobile_de"
+      base_url: "https://www.mobile.de"
+      enabled: false
+      adapter_class: "mobile_de"
+      categories: ["auto"]
+      conditions: ["used", "new"]
+      country: "DE"
+      currency: "EUR"
+
+    # --- home, furniture, DIY: Slovakia ----------------------------------
+    - name: "obi_sk"
+      base_url: "https://www.obi.sk"
+      enabled: false
+      adapter_class: "obi"
+      categories: ["home", "hobby"]
+      conditions: ["new", "open_box"]
+      country: "SK"
+      currency: "EUR"
+    - name: "merkurymarket_sk"
+      base_url: "https://www.merkurymarket.sk"
+      enabled: false
+      adapter_class: "merkurymarket"
+      categories: ["home", "hobby"]
+      conditions: ["new", "open_box"]
+      country: "SK"
+      currency: "EUR"
+    - name: "bauhaus_sk"
+      base_url: "https://www.bauhaus.sk"
+      enabled: false
+      adapter_class: "bauhaus"
+      categories: ["home", "hobby"]
+      conditions: ["new", "open_box"]
+      country: "SK"
+      currency: "EUR"
+    - name: "hornbach_sk"
+      base_url: "https://www.hornbach.sk"
+      enabled: false
+      adapter_class: "hornbach"
+      categories: ["home", "hobby"]
+      conditions: ["new", "open_box"]
+      country: "SK"
+      currency: "EUR"
+    - name: "jysk_sk"
+      base_url: "https://jysk.sk"
+      enabled: false
+      adapter_class: "jysk"
+      categories: ["home"]
+      conditions: ["new"]
+      country: "SK"
+      currency: "EUR"
+    - name: "favi_sk"
+      base_url: "https://favi.sk"
+      enabled: false
+      adapter_class: "favi"
+      categories: ["home"]
+      conditions: ["new"]
+      country: "SK"
+      currency: "EUR"
+    - name: "ikea_sk"
+      base_url: "https://www.ikea.com/sk/sk/"
+      enabled: false
+      adapter_class: "ikea"
+      categories: ["home"]
+      conditions: ["new"]
+      country: "SK"
+      currency: "EUR"
+
+    # --- sport and outdoor -----------------------------------------------
+    - name: "decathlon_sk"
+      base_url: "https://www.decathlon.sk"
+      enabled: false
+      adapter_class: "decathlon"
+      categories: ["hobby"]
+      conditions: ["new"]
+      country: "SK"
+      currency: "EUR"
+
+  # Optional baseline filters. Precedence: CLI > prompt/LLM > these defaults.
+  # Canonical keys: min_price, max_price, condition, brand, location,
+  # shipping, seller_type, sort, plus arbitrary extras (e.g. socket: AM5).
+  default_filters: {}
+
+  winners_count: 3
+  max_rounds: 3
+  retry_on_empty: true
+  prune_after_days: 30
+  diamond_search:
+    enabled: true
+    max_rounds: 3
+    research_parallel: true
+    expertise_parallel: true
+    price_sequential: true
+    confidence_threshold: 0.7
+    llm_call_budget: 50
+    llm_token_budget: 100000
+
+llm:
+  local_coordination:
+    enabled: true
+    policy: "wait"
+    # Fall back to cloud APIs instead of waiting an hour when LM Studio is
+    # busy with a foreign model (e.g. the user's own work).
+    max_wait_seconds: 30
+    wait_timeout_seconds: 30
+    # Load the model before the first job so the 05:00 batch does not pay
+    # the load cost (and so a cold LM Studio does not answer 400).
+    preload: true
+    unload_after_job: true
+  local:
+    # Nemotron e4b passed all 34 benchmark cases with the reasoning budget
+    # and 16k context; Gemma 26B timed out on the JSON-heavy jobs.
+    - type: "lmstudio"
+      endpoint: "http://127.0.0.1:1234"
+      model: "nvidia-nemotron-3.5-bolt-e4b"
+  api_fallback:
+    # General instruct models first; the free OpenRouter model is code-oriented
+    # and is kept only as a last resort.
+    - provider: "mistral"
+      api_key_env: "MISTRAL_API_KEY"
+      model: "ministral-14b-2512"
+    - provider: "gemini"
+      api_key_env: "GEMINI_API_KEY"
+      model: "gemini-2.5-flash"
+    - provider: "openrouter"
+      api_key_env: "OPENROUTER_API_KEY"
+      model: "poolside/laguna-s-2.1:free"
+  # Secrets are read from the environment — copy .env.example to .env and fill
+  # in your own keys. Never commit real keys.
+
+output:
+  format: "both"
+  directory: "../../state/reports"
+
+schedule:
+  # The daily monitor (`schedule service --exit-when-idle`) runs the jobs
+  # stored in data/deals.db. Add them with `schedule add` (once/watchdog);
+  # this list is only for the legacy direct `src.cli run` tasks.
+  tasks: []
+
+browser:
+  cdp_endpoint: "http://127.0.0.1:9222"
+  use_persistent_context: true
+  user_data_dir: "../../browser_profile"
+  headless: true
+  slow_mo: 0
+  ignore_https_errors: false
+  login_sites: ["facebook", "ebay", "amazon_de", "solaro_sk"]
+
+storage:
+  db_path: "../../state/deals.db"
+
+notifications:
+  default_cooldown_seconds: 3600
+  channels:
+    - name: "console"
+      type: "console"
+      cooldown_seconds: 60
+      rate_limit: 10
+      settings: {}

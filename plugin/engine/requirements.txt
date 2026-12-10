@@ -1,0 +1,28 @@
+# Auto Deal Searcher - Requirements File
+# Python 3.11/3.12 compatible versions
+
+# Core dependencies
+playwright>=1.64.1
+pydantic>=2.14.2
+typer>=0.27.3
+requests>=2.32.0
+pyyaml
+aiohttp
+python-dotenv>=1.0.0
+
+# Testing dependencies
+pytest>=8.0.0
+pytest-cov>=5.0.0
+pytest-asyncio
+
+# Development tools
+black>=26.10.1
+flake8>=7.0.0
+ruff
+mypy
+
+# Security floors for transitive dependencies (OSV-Scanner, 2026-12):
+# certifi bundled compromised emSign roots; idna bypassed the CVE-2024-3651 fix.
+# Mirror this in the upstream Auto Deal Searcher requirements file.
+certifi>=2026.10.18
+idna>=3.15

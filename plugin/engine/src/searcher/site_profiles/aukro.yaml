@@ -1,0 +1,31 @@
+version: 1
+site_id: aukro
+base_url: https://aukro.cz
+status: validated
+last_verified: '2026-10-24'
+currency: CZK
+search:
+  url_template: https://aukro.cz/vysledky-vyhledavani?text={query}&searchAll=true&subbrand=BAZAAR
+  query_param: text
+  input_selector: input[aria-label="Hledat"]
+  category_urls:
+    electronics: https://aukro.cz/vysledky-vyhledavani?text={query}&searchAll=true&subbrand=BAZAAR
+filters:
+  condition:
+    ui:
+      kind: select
+      selector: select[aria-label="Vystaveno\ před"]
+      value_map: {}
+    source: heuristic
+    confidence: 0.4
+    sample_value: Vystaveno před
+  extras: {}
+extraction:
+  item_selector: .item-card
+  title_selector: .item-card__title, .item-box__title, h3 a, .title a
+  price_selector: .item-card__price, .price, .amount
+  link_selector: a[href*='/p/'], a[href*='/item/']
+  image_selector: img
+  condition_selector: .item-card__condition, .condition, .status
+  seller_selector: .seller, .shop
+notes: Found 16 result card(s) with .item-card.

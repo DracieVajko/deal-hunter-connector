@@ -25,13 +25,17 @@ The plugin carries the engine it runs: a Python project with Playwright browser
 automation, a SQLite deal database, price tracking and report generation. The plugin is
 the adapter — settings, tools and a skill — not a reimplementation.
 
-Nothing is sent to Cindy or to any vendor. Search results stay in the engine folder on
-this computer, in `state/deals.db` and `state/reports/`.
+Nothing is sent to Cindy or to any vendor. Search results stay on this computer, in the
+install folder next to the plugin: `state/deals.db`, `state/reports/` and
+`browser_profile/`. They survive a plugin update, because the engine inside the package is
+code only — the database, reports and browser profile are written one folder above it.
 
 ## What you need
 
-1. **Python 3.11–3.13** with the engine's packages:
-   `pip install -r engine/requirements.txt` (in the engine folder).
+1. **Python 3.11–3.13** with the engine's packages. The requirements file ships with the
+   plugin: run `pip install -r <plugin>/engine/requirements.txt` against that interpreter,
+   then press **Check engine** in the settings and point `python_exe` at it if it is not on
+   the PATH.
 2. **One browser** — Chrome or Brave is detected automatically; the engine launches its
    own profile, it does not take over yours.
 3. **A model**, for judging listings. LM Studio or Ollama locally (start the server first),

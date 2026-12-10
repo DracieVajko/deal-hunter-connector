@@ -54,7 +54,15 @@ def main() -> int:
     check((PLUGIN / manifest.get("entry", "")).is_file(), "entry file must exist")
     check((PLUGIN / manifest.get("settingsHtml", "")).is_file(), "settingsHtml file must exist")
     check(bool(manifest.get("command")), "command is required")
-    check("icon" not in manifest, "no icon is set yet; do not ship a placeholder")
+    icon = manifest.get("icon")
+    check(bool(icon), "the manifest must declare an icon")
+    if icon:
+        icon_path = PLUGIN / icon
+        check(icon_path.is_file(), f"declared icon is not shipped: {icon}")
+        if icon_path.is_file():
+            png_signature = bytes([0x89, 0x50, 0x4E, 0x47])
+            check(icon_path.read_bytes()[:4] == png_signature, "the icon must be a PNG")
+            check(icon_path.stat().st_size <= 184_320, "the icon must stay at or below 180 KiB")
 
     node = manifest.get("node") or {}
     check(bool(node), "this plugin cannot work without a node worker")
@@ -205,14 +213,18 @@ def main() -> int:
         description = re.search(r"^description:\s*(.+)$", front, re.MULTILINE)
         check(name is not None and name.group(1).strip() == skill_entry.get("name"),
               "SKILL.md name must equal skill.items[0].name")
-        check(description is not None and description.group(1).strip() == skill_entry.get("description"),
+        # A description containing ": " has to be quoted or YAML reads it as a mapping.
+        value = description.group(1).strip() if description else ""
+        if len(value) > 1 and value[0] == value[-1] and value[0] in "\"'":
+            value = value[1:-1]
+        check(value == skill_entry.get("description"),
               "SKILL.md description must equal skill.items[0].description")
 
     # --- docs that must stay true ----------------------------------------
     check((PLUGIN / "tests" / "smoke.mjs").is_file(), "plugin/tests/smoke.mjs must exist")
     readme = (PLUGIN / "README.md").read_text(encoding="utf-8")
     check((PLUGIN / "README.md").is_file(), "the marketplace README is required")
-    check("pip install -r engine/requirements.txt" in readme,
+    check("pip install -r" in readme and "requirements.txt" in readme,
           "README must keep the engine install step")
     for tool in tool_names:
         check(tool in main_js, f"{tool} missing from the brain")
@@ -233,6 +245,37 @@ def main() -> int:
             "the bundled skill and the claude-skill variant must share one body; only the "
             "section after <!-- host-specific --> may differ",
         )
+
+    # --- shipped payload: bridge and engine live inside the package -------
+    # A package is a zip of plugin/ alone. Anything the worker runs has to be in
+    # here, or the installed plugin fails with ENGINE_CRASHED on the first tool.
+    payload_bridge = PLUGIN / "bridge" / "deal_hunter_bridge.py"
+    payload_engine = PLUGIN / "engine"
+    check(payload_bridge.is_file(), "the bridge must ship inside the package (plugin/bridge)")
+    check((payload_engine / "src" / "cli" / "app.py").is_file(),
+          "the engine must ship inside the package (plugin/engine/src/cli/app.py)")
+    check((payload_engine / "requirements.txt").is_file(), "the engine requirements must ship with it")
+    check(not (payload_engine / "tests").exists(),
+          "engine/tests stays in the repository; it cannot run from inside a package")
+    for ignored in ("data", "browser_profile", "deals.db", ".env"):
+        check(not (payload_engine / ignored).exists(), f"the package must never carry engine/{ignored}")
+
+    packaged_config = payload_engine / "config.yaml"
+    if packaged_config.is_file():
+        config_text = packaged_config.read_text(encoding="utf-8")
+        for needle in ("state/deals.db", "state/reports", "browser_profile"):
+            match = re.search(rf'"([^"]*{re.escape(needle)}[^"]*)"', config_text)
+            check(match is not None, f"packaged config must still set {needle}")
+            if match:
+                check(match.group(1).startswith("../../"),
+                      f"packaged config writes {needle} inside the package; it must climb out with ../../")
+
+    if "BRIDGE_CANDIDATES" in worker_js:
+        first = re.search(r"const BRIDGE_CANDIDATES = \[\s*path\.resolve\(__dirname, ([^)]*)\)", worker_js)
+        check(first is not None and first.group(1).count("'..'") == 1,
+              "the worker must try the packaged bridge (one level up) before the repository layout")
+    else:
+        check(False, "the worker must resolve the bridge from the package, with a fallback")
 
     if failures:
         print(f"FAILED {len(failures)} of {checks} checks")
