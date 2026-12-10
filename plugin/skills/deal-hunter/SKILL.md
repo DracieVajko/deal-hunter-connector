@@ -1,6 +1,6 @@
 ---
 name: deal-hunter
-description: Find, compare and track marketplace listings in Slovakia, Czechia, Germany and the Netherlands through the Deal Hunter engine: search, stored history, price drops, watchlist targets and reports.
+description: "Find, compare and track marketplace listings in Slovakia, Czechia, Germany and the Netherlands through the Deal Hunter engine: search, stored history, price drops, watchlist targets and reports."
 metadata:
   short-description: Search marketplaces for real deals
 ---

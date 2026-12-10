@@ -2,9 +2,9 @@
   "schemaVersion": 3,
   "id": "deal-hunter",
   "name": "Deal Hunter",
-  "description": "Find, compare and track real listings from Slovak, Czech, German and Dutch shops and marketplaces (Alza, Bazos, Nay, Amazon.de, NKON, Ecoprodukt, eBay and more). Searches with a local or cloud model, ranks by effective price including shipping, keeps a deal database with price history, and writes Markdown/JSON reports. Runs the Auto Deal Researcher engine that ships inside this plugin.",
-  "whenToUse": "Use when the user wants to find or compare a product they intend to buy, check what a marketplace currently offers, ask what was found earlier, look at price history or price drops for a listing, keep a watchlist with target prices, or read a previous search report. Markets: Slovakia, Czechia, Germany and the Netherlands, mostly second-hand and open-box electronics, appliances, auto parts, furniture and hobby gear.",
-  "version": "0.1.0",
+  "description": "Find, compare and track real listings from Slovak, Czech, German and Dutch shops and marketplaces such as Alza, Bazos, Nay, Amazon.de, NKON and eBay. Searches with a local or cloud model, ranks by effective price including shipping, keeps price history, and writes Markdown or JSON reports.",
+  "whenToUse": "Use when the user wants to find or compare a product they intend to buy, check what a marketplace currently offers, ask what was found earlier, look at price history or price drops for a listing, keep a watchlist with target prices, or read a previous search report.",
+  "version": "0.1.1",
   "minCindyVersion": "0.1.143",
   "entry": "main.js",
   "command": "deals",
@@ -614,5 +614,6 @@
         "description": "Find, compare and track marketplace listings in Slovakia, Czechia, Germany and the Netherlands through the Deal Hunter engine: search, stored history, price drops, watchlist targets and reports."
       }
     ]
-  }
+  },
+  "releaseNotes": "Dependency floors raised so the bridge installs without known advisories: certifi to the release that drops the emSign root, idna past the CVE-2024-3651 fix, and black on a patched version. No tool behaviour changes."
 }
