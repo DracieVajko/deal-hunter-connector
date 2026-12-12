@@ -1,7 +1,7 @@
 # Deal Hunter — Claude Code / Codex skill variant
 
 This folder is the copy that goes into an agent's own skill directory when you do not use
-the Cindy plugin. It describes the same 11 tools against the same bridge.
+the Cindy plugin. It describes the same 12 tools against the same bridge.
 
 ## Install
 
@@ -31,8 +31,8 @@ pip install -r engine/requirements.txt      # in this repository
 python -m playwright install chromium       # only if no Chrome/Brave is installed
 ```
 
-Set `engine/config.yaml` — enabled shops, model backend, winner count. Start LM Studio or
-Ollama if you want listings judged rather than just collected.
+Set `engine/config.yaml` — enabled shops, winner count. No model is needed or read: the
+agent running the skill judges the listings itself.
 
 ## Boundaries
 

@@ -5,8 +5,8 @@ deliberately:
 
 | Store | What goes there | Written by |
 |---|---|---|
-| Cindy `/kv` (this plugin's keys) | paths, search defaults, model endpoint, browser choice, shop selection, log level | the settings page, or the agent through `deals_configure` |
-| `engine/config.yaml` | the engine's own defaults: full shop list, model chain, budgets | you, in an editor. **The plugin never writes it.** |
+| Cindy `/kv` (this plugin's keys) | paths, search defaults, browser choice, shop selection, log level | the settings page, or the agent through `deals_configure` |
+| `engine/config.yaml` | the engine's own defaults: full shop list, budgets, and the model chain its own CLI may use | you, in an editor. **The plugin never writes it and never calls a model.** |
 
 The plugin's values are applied **in memory** on top of `config.yaml` for each call. That is why
 "override, never rewrite" is printed in the settings page and in `deals_status`: nothing the agent
@@ -26,37 +26,32 @@ does can corrupt your engine config, and clearing a setting falls straight back 
 
 | Key | Engine field | Notes |
 |---|---|---|
-| `country` | `search.user_country` | `SK`, `CZ`, `DE`, `EU`. Decides which shops are local and how shipping is judged. |
-| `winners` | `search.winners_count` | How many top picks a report highlights. Not a cut-off — every judged deal is still listed. |
+| `country` | `search.user_country` | `SK`, `CZ`, `DE`, `EU`. Decides which shops are local and how shipping is folded into the price. |
+| `winners` | `search.winners_count` | How many top picks a report highlights. Not a cut-off — every listing that passes the filters is still in the report. |
 | `max_sites` | `search.max_sites` | Cap on shops opened per search. `0`/empty means no cap. The single best knob for a slow first run. |
 | `pages_per_site` | `search.pages_per_site` | Result pages read per shop. 1 is fastest; 3 is the engine default. |
-| `max_rounds` | `search.max_rounds` | Refinement rounds. **1 is strongly advised without a fast local model**: each round re-scrapes and re-asks. |
+| `max_rounds` | `search.max_rounds` | Refinement rounds. **1 is the sane default**: each extra round re-scrapes and cannot add model judgement, because none is called. |
 | `domain` | `output.domain` | Force a product domain (`computer`, `phone`, `bike`, `car`, `furniture`, `generic`). Empty auto-detects. |
 | `condition_default` | `search.default_filters.condition` | Default condition when a request does not state one. |
 | `detail_enrichment` | `ADS_BAZOS_DETAILS` | `on` reads every listing's detail page (richer specs, much slower); `off` keeps title and card price only. |
-| `ranking_fallback` | bridge only | `auto` (default): when **no model answers**, keep the scraped listings sorted by price instead of returning zero. `off`: the engine's own gate decides. `always`: keep them even with a model. |
 | `shops_enable` | `search.websites[].enabled` | Shop ids to switch on for plugin calls. |
 | `shops_disable` | `search.websites[].enabled` | Shop ids to switch off for plugin calls. |
 
-## Model
+## No model
 
-| Key | Engine field | Notes |
-|---|---|---|
-| `llm_mode` | used as `run_search(llm_mode=…)` | `auto` (local first, then cloud), `local`, `cloud`, or **`none`**. |
+There is no model setting, and nothing here reads `engine/config.yaml`'s `llm` block. A search runs
+the engine's deterministic path: the query and filters come from keyword extraction, the judge sees
+no model answer, ranking is by price, and the report uses heuristic scoring. The chat that called
+the tool judges the listings itself; that is the point of the plugin.
 
-**`llm_mode: none` is the mode to use unattended.** Every model call is intercepted and returns an
-empty string, which is an answer the engine already knows how to handle: the query comes from
-deterministic keyword extraction, the judge keeps batches it cannot read, ranking falls back to
-price, and the report uses heuristic scoring. Nothing is invented, nothing leaves the machine, and
-no step waits for a connection that will not come — a bazos search that took minutes while every
-provider timed out finished in **21 seconds** in this mode, with 20 real listings and the same
-winner. Use it for automations, for ChatGPT Actions (where a 60-second webhook timeout is normal),
-and whenever a wrong-but-confident sentence would be worse than a plain list.
-| `llm_endpoint` | `llm.local[0].endpoint` | LM Studio `http://127.0.0.1:1234`, Ollama `http://127.0.0.1:11434`. A dead endpoint costs a connection timeout **per judging call**; with `127.0.0.1` it fails in milliseconds instead of minutes. |
-| `llm_model` | `llm.local[0].model` | Model id. Empty keeps the engine's choice. |
+That path is also the fastest and the safest: nothing is invented, nothing leaves the machine, and
+no step waits for a connection that will not come. A bazos search that took minutes while every
+configured provider timed out finished in **21 seconds** on this machine with model calls
+intercepted, and returned 20 real listings. (That measurement was made while the old `llm_mode`
+switch still existed; the shipped path is the same interception, now with no switch.)
 
-Cloud keys are **not** plugin settings: they live in `engine/.env` (`MISTRAL_API_KEY`,
-`GEMINI_API_KEY`, `OPENROUTER_API_KEY`) and the settings page only reports whether one is set.
+The engine's own CLI still honours its model chain. If you run `python -m src.cli` from `engine/`
+directly, that is its business, not the plugin's.
 
 ## Browser
 
@@ -116,28 +111,20 @@ into the cache for repeated batch runs; `deals_cache` inspects and clears it by 
 
 ## When nothing survives
 
-The engine has two gates before the report: a form-factor guard that drops listings judged the wrong
-product type, and a model judge. If both reject everything, the search ends at zero — correct when a
-model made the call, useless when no model is answering at all.
+The engine has deterministic gates before the report: a form-factor guard that drops listings it
+reads as the wrong product type, plus budget, accessory and component rules. If everything is
+rejected, the search legitimately ends at zero. There is no model gate to blame.
 
-With `ranking_fallback: auto` (default) the bridge first probes the providers with 3–5 s timeouts.
-If none answers it:
-
-1. bypasses the form-factor guard for this run,
-2. keeps every scraped listing past the judge, marking it `unranked` with the reason,
-3. sorts by price instead of relevance.
-
-The report then contains those listings, and `deals_status`-style honesty comes from the tool result:
-`ranking.mode` is `fallback` and `ranking.note` says they are unjudged market noise. A run where a
-model did answer keeps the engine's behaviour exactly, including `model_rejected_all`, which is a
-verdict rather than a failure.
+`deals_search` still returns `candidates`: every listing the run saw, with the reason each one was
+dropped. So even an empty `deals` list is an answer with links to open. `ranking.mode` reports
+`deterministic`, and the note says no model was called.
 
 ## Diagnostics the page offers
 
-- **Check engine** → `deals_status`: paths, effective search defaults, model endpoints, browser,
-  database counts, and which overrides are in effect.
-- **Check models and browser** → `deals_health`: probes every provider with its own timeout and
-  reports `ok` / `timeout` / `no-key`, plus which browsers are installed.
+- **Check engine** → `deals_status`: paths, effective search defaults, browser, database counts,
+  and which overrides are in effect.
+- **Check browser** → `deals_health`: whether the engine answers, which browsers are installed, and
+  whether one is selected. No model is probed.
 - **Load shops** → `deals_sites` + the enabled list, rendered as checkboxes.
 
 ## Agent-side control
@@ -146,7 +133,7 @@ The agent can change the same keys with `deals_configure`:
 
 ```
 deals_configure { "country": "CZ", "max_rounds": 1, "shops_disable": ["nay"] }
-deals_configure { "reset": true, "llm_endpoint": "", "max_sites": "" }
+deals_configure { "reset": true, "browser_id": "", "max_sites": "" }
 ```
 
 Unknown keys are refused with `UNKNOWN_SETTING` and the list of valid ones; a wrong value type is

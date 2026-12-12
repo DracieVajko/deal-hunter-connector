@@ -117,8 +117,9 @@ What the agent passes, and why it matters:
 - `device` is required when the plugin lives on another computer; omit it for this one.
 - `silentWhenIdle: true` keeps a quiet morning quiet; the prompt decides when to call
   `schedule_notify_current_run`.
-- Model choice is the user's: `schedule_list_models` shows what each computer can run. The
-  automation's model does **not** have to be the model the engine uses for judging.
+- Model choice is the user's: `schedule_list_models` shows what each computer can run. That
+  model *is* the judge — the automation reads the listings the engine returns and ranks them.
+  The engine itself calls no model, so there is nothing else to configure.
 
 ### 3. Manually, in Cindy's own UI
 

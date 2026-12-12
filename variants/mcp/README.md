@@ -1,7 +1,8 @@
 # MCP variant
 
 `deal_hunter_mcp.py` is a stdio MCP server over the same bridge the Cindy plugin uses.
-It exists so Codex and Claude Code get the identical 11 tools without the plugin host.
+It exists so Codex and Claude Code get the identical 12 tools without the plugin host.
+`deals_configure` is deliberately absent: the plugin's settings store does not exist outside Cindy.
 
 Design choices worth knowing:
 
@@ -9,6 +10,9 @@ Design choices worth knowing:
   the manifest and it appears here; a rename cannot drift.
 - **The bridge runs in this process** (imported by path), so no shell sits in the middle and
   engine output cannot leak into the protocol: the bridge sends it to stderr.
+- **No model.** The bridge runs the engine's deterministic search and returns the listings
+  with their links; the MCP client (Claude, Codex, …) judges them. There is no endpoint or
+  key to configure here.
 - **Nothing is stateful.** Each call is a fresh engine read or a bounded search; a killed
   server leaves no children behind other than a Playwright browser the engine closed itself.
 

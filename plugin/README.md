@@ -4,10 +4,10 @@ Find out what a product actually costs right now across Slovak, Czech, German an
 shops — and keep the answer, so next week you can see what moved.
 
 A real browser opens real listings on Alza, Bazos, Nay, Amazon.de, NKON, Ecoprodukt and
-eBay. Prices are converted to EUR and adjusted for shipping, then a model you run locally
-(LM Studio / Ollama) — or a cloud key, if you prefer — judges every listing against what
-you asked for. You get a ranked shortlist, a Markdown comparison and a JSON file you can
-diff later.
+eBay. Prices are converted to EUR and adjusted for shipping, and every listing is handed
+back with its link. The plugin needs no model of its own: the chat you are already talking
+to judges the listings against what you asked for and ranks them. You get a shortlist, a
+Markdown comparison and a JSON file you can diff later.
 
 ## What you can ask for
 
@@ -38,12 +38,9 @@ code only — the database, reports and browser profile are written one folder a
    the PATH.
 2. **One browser** — Chrome or Brave is detected automatically; the engine launches its
    own profile, it does not take over yours.
-3. **A model**, for judging listings. LM Studio or Ollama locally (start the server first),
-   or a cloud key in the engine's `.env`. Without one, searches still collect listings but
-   cannot rank them.
 
-Both paths are set in this plugin's settings. **Check engine** there tells you at a glance
-what is ready.
+That is all. There is nothing to start and no key to paste: the chat does the judging. Press
+**Check browser** in the settings to see whether the engine and a browser are ready.
 
 ## Signing in
 
@@ -58,7 +55,7 @@ use — start Chrome/Brave with `--remote-debugging-port=9222` and its logins ar
   own browser profile. A fresh install is signed out.
 - Price drops and alerts only know what earlier runs recorded. An empty result usually
   means no history yet.
-- A search with several shops and a cold local model can take minutes. The time limit is
-  yours to raise, up to 15 minutes per search.
+- A search with several shops can take minutes. The time limit is yours to raise, up to 15
+  minutes per search.
 - The engine is a separate program with its own configuration (`engine/config.yaml`) —
   that file decides which shops are enabled, not this plugin.

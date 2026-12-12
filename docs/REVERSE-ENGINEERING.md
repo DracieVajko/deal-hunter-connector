@@ -27,6 +27,14 @@ only thing in `AI/` that is not a plugin or a prompt library. Internally it call
 | Git | **absent** — the copy has no `.git`, so there is no history to diff against |
 | UI | CLI (Typer) + a small Flask-style web dashboard, no GUI toolkit |
 
+**Where it lives now (2026-12-12).** The working copy moved to `D:\AI\Projekty\DealHunter` and is
+under git (`github.com/DracieVajko/auto-deal-researcher`), so the "no history" row above is
+historical. It has moved on since this analysis: it gained an in-app updater (`src/updater.py`,
+`src/cli/commands/update.py`), and it still carries the `seen_urls.update(seen)` bug in
+`_execute_round` and the old `searcher/listing_filter.py` name — see `engine/FORK.md`, rows 1 and 8b.
+`engine/` here is a fork of that tree, pinned at 2026-11-22; compare per-file only through
+`FORK.md`, not by assuming the two trees match.
+
 ## 2. What it actually does
 
 One sentence: it turns a plain-language shopping request into a ranked, priced, reasoned
@@ -163,10 +171,10 @@ this database those tools can only return empty lists until searches start recor
 
 ## 9. Not verified
 
-* Ranking **by a model** (none answers here). The pipeline itself is now verified end to end after
-  the `_execute_round` fix: "Mini PC RAM" returned 19 deals and a full report, "Mini PC 32GB RAM pod
-  400 eur" returned 6 via the no-model fallback. What remains unproven is the quality of a
-  model-ranked shortlist.
+* Ranking **by a model**. That is no longer a goal of the connector: the bridge never calls a
+  model, the calling agent judges, and the engine's own CLI keeps that job to itself. The pipeline
+  was verified end to end before the switch was removed: "Mini PC RAM" returned 19 deals and a full
+  report. A deterministic search has not been re-measured since.
 * Price-alert behaviour on non-empty `price_history` (the table has no rows in this database), and
   therefore whether `deals_alerts` reports anything real.
 * Login-gated shops (eBay, Facebook) and any anti-bot handling in a fresh profile.

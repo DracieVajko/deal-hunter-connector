@@ -40,10 +40,13 @@
   <div class="footer">
     <button id="save" class="primary">Save all</button>
     <button id="check">Check engine</button>
-    <button id="health">Check models and browser</button>
+    <button id="health">Check browser</button>
     <button id="reset">Reset plugin settings</button>
     <span class="hint" id="saved"></span>
   </div>
+
+  <p class="hint" style="margin:0 0 12px">No model is configured here. The engine opens real shops and
+    returns the listings with their links; the chat that called the tool judges and ranks them.</p>
 
   <fieldset>
     <legend>Engine</legend>
@@ -114,7 +117,7 @@
       <div class="field">
         <span class="label">Refinement rounds</span>
         <input id="max_rounds" type="number" min="1" max="5" step="1" placeholder="engine value">
-        <span class="hint">1 is fastest and best without a fast model.</span>
+        <span class="hint">1 is fastest and is what a deterministic run uses.</span>
       </div>
       <div class="field">
         <span class="label">Product domain</span>
@@ -140,15 +143,6 @@
         <span class="hint">One page load per listing. Skipping keeps title and card price only.</span>
       </div>
       <div class="field">
-        <span class="label">When no model answers</span>
-        <select id="ranking_fallback">
-          <option value="">auto — keep scraped listings, unjudged</option>
-          <option value="off">off — empty result is the honest answer</option>
-          <option value="always">always — keep them even with a model</option>
-        </select>
-        <span class="hint">An empty report is worse than an honest unfiltered one.</span>
-      </div>
-      <div class="field">
         <span class="label">Default condition</span>
         <select id="condition_default">
           <option value="">engine value</option>
@@ -162,32 +156,6 @@
       </div>
       <div class="field"></div>
     </div>
-  </fieldset>
-
-  <fieldset>
-    <legend>Model</legend>
-    <div class="grid3">
-      <div class="field">
-        <span class="label">Backend</span>
-        <select id="llm_mode">
-          <option value="">auto (local first)</option>
-          <option value="local">local only</option>
-          <option value="cloud">cloud only</option>
-          <option value="none">none — deterministic, no model at all</option>
-        </select>
-        <span class="hint">none is the safest for unattended runs: pure Python, no invented text.</span>
-      </div>
-      <div class="field">
-        <span class="label">Local endpoint</span>
-        <input id="llm_endpoint" type="text" placeholder="http://127.0.0.1:1234" autocomplete="off" spellcheck="false">
-      </div>
-      <div class="field">
-        <span class="label">Local model</span>
-        <input id="llm_model" type="text" placeholder="engine value" autocomplete="off" spellcheck="false">
-      </div>
-    </div>
-    <span class="hint">LM Studio: <code>http://127.0.0.1:1234</code>. Ollama: <code>http://127.0.0.1:11434</code>.
-      Cloud keys live in <code>engine/.env</code> and are never read by this page.</span>
   </fieldset>
 
   <fieldset>

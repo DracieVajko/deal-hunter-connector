@@ -97,7 +97,9 @@ class PatchState:
             self.scraped.extend(_deal_row(deal) for deal in deals[:room])
 
     def as_dict(self) -> dict:
-        if self.ranking_mode == "off":
+        if self.deterministic:
+            label = "deterministic"
+        elif self.ranking_mode == "off":
             label = "off"
         elif self.armed:
             label = "fallback"
@@ -117,6 +119,10 @@ class PatchState:
             "kept": self.kept,
             "reason": self.reason,
             "note": {
+                "deterministic": (
+                    "No model was called. Keyword filters and price order produced this "
+                    "list; the caller judges it."
+                ),
                 "fallback": (
                     "No model answered. These are the listings that were scraped, "
                     "sorted by price and NOT judged: raw market noise, kept because "

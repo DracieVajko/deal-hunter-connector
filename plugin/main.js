@@ -10,8 +10,10 @@
  * Why the extra hop: the engine is Python with Playwright, so it cannot run in
  * the sandbox; the worker exists to give it a process and a JSON line.
  *
- * The plugin holds no credentials. The only settings are paths (engine, Python
- * interpreter, config file) and a search time limit, all stored in /kv.
+ * The plugin holds no credentials and configures no model. A search runs the
+ * engine's deterministic path and the chat judges the listings; the only
+ * settings are paths (engine, Python interpreter, config file), search
+ * preferences and a search time limit, all stored in /kv.
  */
 
 const PLUGIN_ID = 'deal-hunter';
@@ -31,16 +33,12 @@ const OVERRIDE_KEYS = [
   'max_rounds',
   'domain',
   'condition_default',
-  'llm_mode',
-  'llm_endpoint',
-  'llm_model',
   'browser_id',
   'browser_headless',
   'cdp_endpoint',
   'shops_enable',
   'shops_disable',
   'detail_enrichment',
-  'ranking_fallback',
   'alerts_days',
   'alerts_threshold_pct',
   'watchlist_alert_pct',
@@ -67,7 +65,7 @@ const BUDGET = {
  * with `local` runs inside this file instead of the engine (settings writes). */
 const TOOLS = {
   deals_status: { bridge: 'status', budget: BUDGET.fast },
-  deals_health: { bridge: 'health', budget: BUDGET.health },
+  deals_health: { bridge: 'health', budget: BUDGET.fast },
   deals_sites: { bridge: 'sites', budget: BUDGET.fast },
   deals_search: { bridge: 'search', budget: BUDGET.search },
   deals_history: { bridge: 'history', budget: BUDGET.fast },
@@ -94,7 +92,7 @@ const HINTS = {
   MISSING_ARGUMENT: 'A required argument is missing. Read the tool schema and pass it; the message names the field.',
   BAD_ARGUMENT: 'An argument value is outside what the tool accepts. The message lists the allowed values.',
   SEARCH_FAILED:
-    'The search itself failed. Check deals_health: without a reachable model the engine still searches, but it cannot judge the listings.',
+    'The search itself failed. Check deals_health: it says whether the engine and a browser are ready. No model is involved.',
   DEAL_NOT_FOUND:
     'Nothing with that URL is stored. Use deals_history to find the URL as it was saved.',
   TIMEOUT:
@@ -157,8 +155,8 @@ async function callBridge(tool, args, budget, callId) {
   const settings = await readSettings();
   const limits = Object.assign({}, budget || BUDGET.fast);
 
-  // The search ceiling is the user's call, not a constant: a slow local model
-  // plus six shops can need real minutes, and the host caps it at 15.
+  // The search ceiling is the user's call, not a constant: several shops can
+  // need real minutes, and the host caps it at 15.
   if (tool === 'search' && settings.search_timeout_minutes) {
     const minutes = Math.min(15, Math.max(1, Number(settings.search_timeout_minutes) || 15));
     limits.maxTotalMs = minutes * 60 * 1000;
@@ -223,20 +221,6 @@ function coerceSetting(key, value) {
     if (text === 'false' || text === 'visible') return 'visible';
     if (text === 'default' || text === '') return '';
     throw new PluginError('BAD_SETTING', 'browser_headless must be default, headless or visible.');
-  }
-  if (key === 'llm_mode') {
-    const text = String(value).toLowerCase().trim();
-    if (['', 'auto', 'local', 'cloud', 'none'].indexOf(text) === -1) {
-      throw new PluginError('BAD_SETTING', 'llm_mode must be auto, local, cloud or none.');
-    }
-    return text === 'auto' ? '' : text;
-  }
-  if (key === 'ranking_fallback') {
-    const text = String(value).toLowerCase().trim();
-    if (['', 'auto', 'off', 'always'].indexOf(text) === -1) {
-      throw new PluginError('BAD_SETTING', 'ranking_fallback must be auto, off or always.');
-    }
-    return text === 'auto' ? '' : text;
   }
   if (key === 'detail_enrichment') {
     const text = String(value).toLowerCase().trim();
@@ -401,7 +385,7 @@ if (channel) {
         return;
       }
       if (msg.action === 'health') {
-        const data = await callBridge('health', { local: true, cloud: true }, BUDGET.health);
+        const data = await callBridge('health', {}, BUDGET.fast);
         reply({ type: 'settings-response', reqId: reqId, ok: true, status: data });
         return;
       }

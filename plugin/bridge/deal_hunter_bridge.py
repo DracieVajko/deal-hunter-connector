@@ -18,6 +18,11 @@ Design rules
   A traceback goes to stderr, never to stdout.
 * Read-only by default. Only ``search`` and ``watchlist add/remove`` write
   anything, and ``search`` writes reports, never the engine's source.
+* No model of its own. The caller is an agent that already has a model, so a
+  search runs the engine's deterministic path (keyword filters, price order,
+  no model call) and returns the listings with their links. Judging them is the
+  caller's job. The engine's model chain stays available to its own CLI, not
+  here.
 
 Usage
 -----
@@ -49,15 +54,15 @@ from enum import Enum
 from pathlib import Path
 from typing import Any
 
-BRIDGE_VERSION = "1.0.0"
+BRIDGE_VERSION = "1.1.0"
 
 # Every tool the bridge exposes. Kept in one place so the manifest, the MCP
 # variant and the tests cannot drift apart.
 TOOLS: dict[str, str] = {
     "status": "Engine, config and vault-free health summary. No network.",
-    "health": "Probe the configured LLM providers and the local browser.",
+    "health": "Check that the engine and a local browser are ready. No model.",
     "sites": "Marketplace catalogue with enabled state and profile readiness.",
-    "search": "Run one deal search and return the ranked report.",
+    "search": "Run one deterministic search and return the listings, by price.",
     "history": "Deals and runs already stored in the engine database.",
     "deal": "One stored deal with its price history and trend.",
     "alerts": "Price drops, new lows, fake promos and user alert rules.",
@@ -89,16 +94,12 @@ OVERLAY_KEYS = (
     "max_rounds",
     "domain",
     "condition_default",
-    "llm_mode",
-    "llm_endpoint",
-    "llm_model",
     "browser_id",
     "browser_headless",
     "cdp_endpoint",
     "shops_enable",
     "shops_disable",
     "detail_enrichment",
-    "ranking_fallback",
     # Defaults an unattended run should not have to repeat:
     "alerts_days",
     "alerts_threshold_pct",
@@ -179,38 +180,11 @@ def apply_overlay(config, overrides: dict) -> list[str]:
         output.domain = str(overrides["domain"])
         applied.append("domain")
 
-    llm = getattr(config, "llm", None)
-    if llm is not None:
-        endpoint = overrides.get("llm_endpoint")
-        model = overrides.get("llm_model")
-        if endpoint or model:
-            if not llm.local:
-                applied_note = "llm_endpoint" if endpoint else "llm_model"
-                applied.append(applied_note + "_skipped_no_local")
-            else:
-                primary = llm.local[0]
-                if endpoint:
-                    primary.endpoint = str(endpoint).rstrip("/")
-                    applied.append("llm_endpoint")
-                if model:
-                    primary.model = str(model)
-                    applied.append("llm_model")
-        mode = overrides.get("llm_mode")
-        if mode in ("local", "cloud", "none"):
-            # Consumed by search (the engine's own CLI applies it per run) and
-            # reported by status; it is not stored on the config model, which
-            # would reject an unknown field.
-            applied.append("llm_mode")
-
     for default_key in ("alerts_days", "alerts_threshold_pct",
                         "watchlist_alert_pct", "search_limit", "prune_after_days"):
         if default_key in overrides:
             # Consumed by the tools themselves, not by the engine config.
             applied.append(default_key)
-
-    if "ranking_fallback" in overrides:
-        # Consumed by tool_search; recorded here so status can report it.
-        applied.append("ranking_fallback")
 
     # Detail pages are the slowest part of a bazos run (one navigation per
     # listing). ADS_BAZOS_DETAILS is the adapter's own switch, read per call.
@@ -419,13 +393,13 @@ class Engine:
 
 
 # ----------------------------------------------------------------------------
-# Ranking and the no-model fallback
+# Deterministic mode
 # ----------------------------------------------------------------------------
 
 
 # The override layer lives in bridge/runtime_patches.py: one table of patched
-# symbols, one idempotent install(), one uninstall(). This module only decides
-# which mode a call runs in and reports what the layer observed.
+# symbols, one idempotent install(), one uninstall(). This module only installs
+# it in deterministic mode and reports what the layer observed.
 # This module is executed as a script (worker) and imported by path (MCP/HTTP),
 # so its own directory has to be importable before asking for a sibling module.
 _HERE = Path(__file__).resolve().parent
@@ -435,16 +409,6 @@ if str(_HERE) not in sys.path:
 import runtime_patches  # noqa: E402  (same directory as this file)
 
 logger = logging.getLogger(__name__)
-
-
-def install_ranking_hooks(config, mode: str, sample_limit: int = 40) -> runtime_patches.PatchState:
-    """Backwards-compatible entry point: ranking mode only, model allowed."""
-    return runtime_patches.install(
-        config,
-        deterministic=False,
-        ranking_mode=mode,
-        sample_limit=sample_limit,
-    )
 
 
 # ----------------------------------------------------------------------------
@@ -503,7 +467,6 @@ def tool_status(engine: Engine, args: dict) -> dict:
     except Exception:  # noqa: BLE001 - watchlist is optional
         watchlist_count = 0
 
-    primary_local = config.llm.local[0] if config.llm.local else None
     overridden = sorted(set(engine.applied_overrides))
     return {
         "engine_dir": str(engine.dir),
@@ -528,19 +491,13 @@ def tool_status(engine: Engine, args: dict) -> dict:
             "default_filters": to_jsonable(search.default_filters),
             "output_domain": config.output.domain,
         },
-        "llm": {
-            "local": [
-                {"type": item.type, "endpoint": item.endpoint, "model": item.model}
-                for item in config.llm.local
-            ],
-            "api_fallback": [
-                {"provider": item.provider, "model": item.model, "key_env": item.api_key_env,
-                 "key_set": bool(os.environ.get(item.api_key_env, "").strip())}
-                for item in config.llm.api_fallback
-            ],
-            "mode": engine.overrides.get("llm_mode") or "auto",
-            "primary_endpoint": primary_local.endpoint if primary_local else "",
-            "primary_model": primary_local.model if primary_local else "",
+        "judging": {
+            "mode": "deterministic",
+            "note": (
+                "No model is called. The engine scrapes, filters by keyword and "
+                "sorts by price; the agent that called this tool judges the "
+                "listings. The engine's own model chain is for its CLI only."
+            ),
         },
         "browser": {
             "browser_id": config.browser.browser_id or "",
@@ -573,23 +530,13 @@ def tool_status(engine: Engine, args: dict) -> dict:
 
 
 def tool_health(engine: Engine, args: dict) -> dict:
-    config = engine.config()
-    local = bool(args.get("local", True))
-    cloud = bool(args.get("cloud", True))
-    local_timeout = float(args.get("local_timeout", 10.0))
-    cloud_timeout = float(args.get("cloud_timeout", 20.0))
+    """Report whether a search can run: engine reachable, browser available.
 
-    from src.llm.health import run_checks
-
-    statuses = asyncio.run(
-        run_checks(
-            config,
-            local=local,
-            cloud=cloud,
-            local_timeout=local_timeout,
-            request_timeout=cloud_timeout,
-        )
-    )
+    No model is probed, because the bridge never calls one. The agent that
+    called the tool already has a model and judges the listings itself; all this
+    tool has to answer is whether the scraping half is ready.
+    """
+    engine.config()
 
     browsers: list[dict] = []
     try:
@@ -609,26 +556,20 @@ def tool_health(engine: Engine, args: dict) -> dict:
         selected = None
         browsers = [{"error": str(exc)}]
 
-    providers = []
-    for status in statuses:
-        providers.append(
-            {
-                "provider": getattr(status, "provider", ""),
-                "kind": getattr(status, "kind", ""),
-                "status": getattr(status, "status", ""),
-                "model": getattr(status, "model", ""),
-                "latency_s": round(float(getattr(status, "latency", 0.0) or 0.0), 2),
-                "detail": getattr(status, "detail", ""),
-                "hint": getattr(status, "hint", ""),
-            }
-        )
-    healthy = [p for p in providers if p["status"] == "ok"]
+    installed = [b for b in browsers if b.get("installed")]
     return {
-        "providers": providers,
-        "healthy_count": len(healthy),
-        "search_ready": bool(healthy),
+        "engine_dir": str(engine.dir),
+        "engine_ready": True,
+        "browser_ready": bool(selected),
         "browsers": browsers,
+        "installed_browsers": [b.get("id") for b in installed],
         "selected_browser": selected,
+        "judging": "deterministic",
+        "note": (
+            "No model is needed or probed. The engine scrapes, filters by keyword "
+            "and sorts by price; the agent that called this tool judges the "
+            "listings and writes the verdict."
+        ),
     }
 
 
@@ -851,29 +792,20 @@ def tool_search(engine: Engine, args: dict) -> dict:
         except Exception as exc:  # noqa: BLE001 - a cache problem must not block a search
             logger.warning("Could not clear the search cache: %s", exc)
 
-    # A scrape must never silently become an empty report: see RankingState.
-    ranking_mode = str(
-        args.get("ranking_fallback")
-        or engine.overrides.get("ranking_fallback")
-        or "auto"
-    ).lower()
-    requested_mode = str(
-        args.get("llm") or engine.overrides.get("llm_mode") or "auto"
-    ).lower()
-    deterministic = requested_mode == "none"
-    # One install for the whole call: deterministic and ranking are flags on the
-    # same layer, not two competing wrappers around LLMClient._chat.
+    # No model, ever: the caller is an agent that already has one, and judging
+    # the listings is its job. Deterministic mode blocks every LLMClient call,
+    # extracts filters from keywords and keeps the price order, so a search
+    # cannot hang on an unreachable provider.
     ranking_state = runtime_patches.install(
         engine.config(),
-        deterministic=deterministic,
-        ranking_mode="off" if deterministic else ranking_mode,
+        deterministic=True,
+        ranking_mode="off",
         overlay_applier=lambda config: apply_overlay(config, engine.overrides),
     )
 
     # Imported here so a broken optional dependency cannot break --help/status.
     from src.cli.app import run_search
 
-    llm_mode = None if deterministic else (args.get("llm") or engine.overrides.get("llm_mode") or None)
     kwargs: dict[str, Any] = {
         "condition": args.get("condition") or "any",
         "category": args.get("category"),
@@ -890,7 +822,6 @@ def tool_search(engine: Engine, args: dict) -> dict:
         "country": args.get("country"),
         "max_sites": args.get("max_sites"),
         "sites": sites,
-        "llm_mode": llm_mode,
         "debug": bool(args.get("debug", False)),
         "domain": args.get("domain"),
     }
@@ -941,7 +872,7 @@ def tool_search(engine: Engine, args: dict) -> dict:
         "filtered_out_count": payload.get("filtered_out_count", 0),
         "cache_cleared": cache_cleared,
         "price_sightings_recorded": sightings,
-        "deterministic": deterministic,
+        "deterministic": ranking_state.deterministic,
         "model_calls_blocked": ranking_state.blocked_calls,
         "ranking": ranking_state.as_dict(),
         # Every listing the search saw, each with its link, so an empty report

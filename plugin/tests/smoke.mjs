@@ -199,11 +199,8 @@ async function main() {
       max_rounds: '1',
       shops_disable: ['nay', 'ebay'],
       shops_enable: 'bazos',
-      llm_endpoint: 'http://127.0.0.1:1234',
       browser_headless: 'visible',
-      ranking_fallback: 'off',
       detail_enrichment: 'off',
-      llm_mode: 'none',
       alerts_days: '3',
       alerts_threshold_pct: '8',
       watchlist_alert_pct: '4',
@@ -221,11 +218,8 @@ async function main() {
       country: 'CZ',
       winners: '4',
       max_rounds: '1',
-      llm_endpoint: 'http://127.0.0.1:1234',
       browser_headless: 'visible',
-      ranking_fallback: 'off',
       detail_enrichment: 'off',
-      llm_mode: 'none',
       alerts_days: '3',
       alerts_threshold_pct: '8',
       watchlist_alert_pct: '4',
@@ -314,12 +308,10 @@ async function main() {
     equal(bad.errorCode, 'BAD_SETTING', 'configure: bad enum refused');
     const badNumber = await harness.callTool('deals_configure', { max_sites: 'many' });
     equal(badNumber.errorCode, 'BAD_SETTING', 'configure: bad number refused');
-    const badMode = await harness.callTool('deals_configure', { ranking_fallback: 'sometimes' });
-    equal(badMode.errorCode, 'BAD_SETTING', 'configure: bad ranking mode refused');
-    const badLlm = await harness.callTool('deals_configure', { llm_mode: 'gpt' });
-    equal(badLlm.errorCode, 'BAD_SETTING', 'configure: bad llm mode refused');
     const badDetail = await harness.callTool('deals_configure', { detail_enrichment: 'half' });
     equal(badDetail.errorCode, 'BAD_SETTING', 'configure: bad detail mode refused');
+    const noModel = await harness.callTool('deals_configure', { llm_mode: 'none' });
+    equal(noModel.errorCode, 'UNKNOWN_SETTING', 'configure: model settings no longer exist');
     check(harness.state.kvWrites.length === 0, 'configure: still nothing written');
   }
   {
@@ -332,15 +324,20 @@ async function main() {
     equal(harness.state.kv.other, 'kept', 'configure reset: unrelated untouched');
   }
 
-  // --- deterministic mode and unattended defaults -------------------------
+  // --- unattended defaults and no model settings --------------------------
   {
     const harness = createHarness({}, () => ({ ok: true, result: { ok: true, data: {} } }));
     const accepted = await harness.callTool('deals_configure', {
-      llm_mode: 'none', alerts_days: '2', alerts_threshold_pct: '7.5', search_limit: '5'
+      alerts_days: '2', alerts_threshold_pct: '7.5', search_limit: '5'
     });
-    equal(accepted.ok, true, 'configure: deterministic mode and defaults accepted');
-    equal(accepted.result.saved.llm_mode, 'none', 'configure: llm_mode none stored');
+    equal(accepted.ok, true, 'configure: unattended defaults accepted');
     equal(accepted.result.saved.alerts_threshold_pct, '7.5', 'configure: fractional threshold kept');
+    check(!('llm_mode' in accepted.result.effective.overrides),
+      'configure: effective settings never carry a model');
+    const search = await harness.callTool('deals_search', { prompt: 'ssd' });
+    equal(search.ok, true, 'search: runs without any model setting');
+    check(!('llm' in harness.state.nodeCalls[0].params.args),
+      'search: no llm argument is sent to the bridge');
   }
 
   // --- settings page bridge ---------------------------------------------
@@ -359,6 +356,8 @@ async function main() {
     check(sites !== null, 'settings page: sites answered');
     const health = await harness.askSettings('health');
     check(health !== null, 'settings page: health answered');
+    const healthCall = harness.state.nodeCalls.filter((c) => c.params.tool === 'health').pop();
+    equal(healthCall.params.args, {}, 'settings page: health probes no model');
     const unknown = await harness.askSettings('nope');
     check(unknown && unknown.ok === false, 'settings page: unknown action refused');
   }

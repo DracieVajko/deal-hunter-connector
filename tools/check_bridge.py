@@ -2,15 +2,15 @@
 """Behavioural smoke test for the bridge.
 
 Runs the real bridge as a subprocess, exactly the way the Node worker does, and
-checks the parts that can be verified without a model or a browser: every
-read-only tool answers, stdout is exactly one JSON object, error paths carry a
-code, and the watchlist round-trip works.
+checks the parts that can be verified without a browser: every read-only tool
+answers, stdout is exactly one JSON object, error paths carry a code, and the
+watchlist round-trip works.
 
     python tools/check_bridge.py
-    python tools/check_bridge.py --with-search     # slow: real browser + model
+    python tools/check_bridge.py --with-search     # slow: real browser
 
-A search is opt-in because it opens a browser, can take minutes, and needs a
-model to rank anything.
+A search is opt-in because it opens a browser and can take minutes. No model is
+needed or configured: the bridge runs the engine's deterministic path.
 """
 
 from __future__ import annotations
@@ -84,6 +84,17 @@ def main() -> int:
           "status: price tracking readiness must be explicit")
     check(len(status["database"].get("price_tracking_note", "")) > 20,
           "status: price tracking note must explain what a zero means")
+    check((status.get("judging") or {}).get("mode") == "deterministic",
+          "status: judging must be declared deterministic")
+    check("llm" not in status, "status: the bridge must not report a model chain")
+
+    health = expect_ok("health")
+    check(health.get("engine_ready") is True, "health: the engine must be reported ready")
+    check(isinstance(health.get("browsers"), list), "health: browser detection must be reported")
+    check(isinstance(health.get("browser_ready"), bool),
+          "health: browser readiness must be explicit")
+    check(health.get("judging") == "deterministic", "health: no model is probed")
+    check("providers" not in health, "health: no model providers are probed")
 
     sites = expect_ok("sites")
     check(len(sites.get("sites") or []) > 0, "sites: the catalogue must not be empty")
@@ -139,21 +150,25 @@ def main() -> int:
     overridden = expect_ok(
         "status",
         {},
-        {"country": "CZ", "winners": 7, "max_sites": 2, "llm_endpoint": "http://127.0.0.1:65530",
+        {"country": "CZ", "winners": 7, "max_sites": 2,
          "browser_headless": "headless", "shops_disable": ["nay"], "max_rounds": 1,
-         "detail_enrichment": "off", "ranking_fallback": "auto"},
+         "detail_enrichment": "off"},
     )
     applied = (overridden.get("overrides") or {}).get("applied") or []
-    for key in ("country", "winners", "max_sites", "llm_endpoint", "browser_headless", "max_rounds",
-                "detail_enrichment", "ranking_fallback"):
+    for key in ("country", "winners", "max_sites", "browser_headless", "max_rounds",
+                "detail_enrichment"):
         check(key in applied, f"overrides: '{key}' must be reported as applied")
     check(overridden["search"]["user_country"] == "CZ", "overrides: country must take effect")
     check(overridden["search"]["winners_count"] == 7, "overrides: winners must take effect")
     check(overridden["search"]["max_rounds"] == 1, "overrides: max_rounds must take effect")
     check("nay" not in overridden["search"]["enabled_sites"], "overrides: shops_disable must take effect")
-    check(overridden["llm"]["primary_endpoint"] == "http://127.0.0.1:65530",
-          "overrides: llm_endpoint must take effect")
     check(overridden["browser"]["headless"] is True, "overrides: browser_headless must take effect")
+
+    # A model setting is no longer part of the surface: it must not be applied.
+    ignored = expect_ok("status", {}, {"llm_mode": "none", "llm_endpoint": "http://127.0.0.1:1"})
+    ignored_keys = (ignored.get("overrides") or {}).get("applied") or []
+    check(not any(key.startswith("llm") for key in ignored_keys),
+          "overrides: model settings must have no effect")
 
     # The engine's config.yaml must stay untouched by an override run.
     config_text = (ROOT / "engine" / "config.yaml").read_text(encoding="utf-8")
@@ -206,18 +221,18 @@ def main() -> int:
     )
 
     expect_error("search", {}, "MISSING_PROMPT")
-    expect_error("search", {"prompt": "x", "llm": "gpt"}, "BAD_ARGUMENT")
+    expect_error("search", {"prompt": "x", "condition": "broken"}, "BAD_ARGUMENT")
     expect_error("history", {"limit": "many"}, "BAD_ARGUMENT")
     expect_error("deal", {"url": "https://example.invalid/nothing"}, "DEAL_NOT_FOUND")
     expect_error("nope", {}, "UNKNOWN_TOOL")
 
     if options.with_search:
-        # Deterministic mode is the one a caller can trust without a model: no
-        # network call to any provider, pure keyword search, price ordering.
+        # A search a caller can trust without a model: no network call to any
+        # provider, pure keyword search, price ordering, links kept.
         data = expect_ok(
             "search",
             {"prompt": "USB-C 65W charger", "max_sites": 1, "pages_per_site": 1,
-             "max_rounds": 1, "winners": 2, "limit": 3, "llm": "none", "detail_enrichment": "off"},
+             "max_rounds": 1, "winners": 2, "limit": 3, "detail_enrichment": "off"},
         )
         check(data.get("deterministic") is True, "search: deterministic mode reported")
         check(data.get("model_calls_blocked", 0) > 0,

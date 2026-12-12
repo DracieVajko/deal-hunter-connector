@@ -5,7 +5,7 @@ One engine, four transports. Pick the row that matches the app you are in.
 | Transport | Works in | Auth | Notes |
 |---|---|---|---|
 | **Cindy plugin** (`plugin/`) | Cindy | none (local) | Bundled engine, settings page, recommendations. The full experience. |
-| **stdio MCP** (`variants/mcp/deal_hunter_mcp.py`) | Claude Desktop, Claude Code, Codex, Cursor, Windsurf, Zed, Continue, Gemini CLI, Open WebUI, LibreChat | none (local process) | 9 tools, no server to babysit. |
+| **stdio MCP** (`variants/mcp/deal_hunter_mcp.py`) | Claude Desktop, Claude Code, Codex, Cursor, Windsurf, Zed, Continue, Gemini CLI, Open WebUI, LibreChat | none (local process) | 12 tools, no server to babysit. |
 | **HTTP + OpenAPI** (`variants/http/deal_hunter_http.py`) | ChatGPT (custom GPT Actions), n8n, Make, Zapier, any framework that takes an OpenAPI spec | bearer token | Needs a tunnel to be reachable from the internet. |
 | **Skill** (`variants/claude-skill/`) | Claude Code, Codex, any agent with a skills folder | none | No server at all: the agent runs the bridge CLI. |
 
@@ -15,9 +15,9 @@ One engine, four transports. Pick the row that matches the app you are in.
    computer where the plugin/engine lives. Nothing here is a cloud service, so "make it work on my
    phone" means "call the computer that has it".
 2. **A search is slow.** 30 s to several minutes. ChatGPT Actions and most webhooks give up around
-   30–60 s, so over HTTP: send `llm: "none"` (deterministic, ~20 s for one shop), cap it
-   (`max_sites: 1`, `pages_per_site: 1`), or use `deals_history` / `deals_alerts` /
-   `deals_reports`, which answer in milliseconds.
+   30–60 s, so over HTTP cap it (`max_sites: 1`, `pages_per_site: 1`), or use `deals_history` /
+   `deals_alerts` / `deals_reports`, which answer in milliseconds. There is no model argument to
+   pass: every surface runs the deterministic path.
 
 ## Claude Desktop / Claude Code (MCP)
 
@@ -40,7 +40,7 @@ On this machine the same server works for Claude Code's CLI:
 claude mcp add deal-hunter -- python "C:/.../variants/mcp/deal_hunter_mcp.py"
 ```
 
-The list of tools is read from `plugin/ghost.json`, so it is always the same 11 as the MCP/HTTP variants (Cindy adds `deals_configure`)
+The list of tools is read from `plugin/ghost.json`, so it is always the same 12 as the MCP/HTTP variants (Cindy adds `deals_configure`)
 (`deals_configure` is Cindy-only: outside Cindy there is no plugin settings store — use
 `--overrides` or `DEAL_HUNTER_OVERRIDES`).
 

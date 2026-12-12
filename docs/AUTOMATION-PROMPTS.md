@@ -77,8 +77,8 @@ Nič nezapisuj, nič nekupuj.
 ## Scheduling hints
 
 - Timezone in every schedule: `Europe/Bratislava`.
-- Model: any model the user picks; the engine's own judging model is separate and set in the
-  plugin settings.
+- Model: any model the user picks for the automation; that model is the judge. The plugin
+  configures no model and the engine calls none.
 - `silentWhenIdle: true` for 1, 2, 3 and 5 — they are only interesting when they find something.
 - If the plugin lives on another computer, pass that computer's `device` id when creating the
   schedule; a task cannot call a plugin that is not installed where it runs.

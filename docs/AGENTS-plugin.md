@@ -5,10 +5,10 @@ marketplace installs.
 
 ## What kind of plugin this is
 
-One of the few that **must** run native code: the engine is Python with Playwright and a
-model chain. So the plugin declares a Node worker (`node/worker.cjs`) whose only job is to
-spawn `bridge/deal_hunter_bridge.py` and relay one JSON line. The browser sandbox never
-talks to the engine directly.
+One of the few that **must** run native code: the engine is Python with Playwright. (Its own
+CLI also carries a model chain, which this connector never uses.) So the plugin declares a Node
+worker (`node/worker.cjs`) whose only job is to spawn `bridge/deal_hunter_bridge.py` and relay
+one JSON line. The browser sandbox never talks to the engine directly.
 
 ```
 main.js --cindy.node.request--> worker.cjs --spawn--> python -> engine
@@ -27,19 +27,20 @@ Consequences you cannot design away:
 
 ```
 node --check main.js && node --check node/worker.cjs && node --check settings.js
-node tests/smoke.mjs                  # 53 checks: main.js evaluated with stubbed cindy/fetch
-python tests/check_manifest.py        # 168 checks, from plugin/ or plugin/tests/ from the repo root
+node tests/smoke.mjs                  # main.js evaluated with stubbed cindy/fetch
+python tests/check_manifest.py        # manifest <-> brain <-> bridge, from plugin/ or the repo root
 python ../tools/check_types.py        # mypy: connector pools + engine/src
-python ../tools/check_bridge.py       # 105 behavioural checks (116 with --with-search)
+python ../tools/check_bridge.py       # behavioural checks, no browser needed
 python ../tools/build_package.py      # the .cindy artifact
 ```
 
 `smoke.mjs` is the only test that executes `main.js`: it runs it in a `vm` context with a fake
 `cindy`, a fake `/kv` and a scripted worker, then asserts the tool envelope, the override mapping,
 the search time budget, error-code hints and every `deals_configure` path (unknown key, bad enum,
-list normalisation, reset). It caught two real defects: unvalidated `ranking_fallback` /
-`detail_enrichment` values, and empty strings being stripped before `deals_configure` could read
-them as "remove this key".
+list normalisation, reset). It caught two real defects: unvalidated `detail_enrichment` values,
+and empty strings being stripped before `deals_configure` could read them as "remove this key".
+It also pins the one negative that matters now: a `deals_configure` call naming a model key is
+refused, so nobody can reintroduce a model setting through the back door.
 
 They encode: every manifest tool exists in the brain, every brain call exists in the bridge, every
 bridge tool is reachable from the manifest, plugin-local tools are excluded from the MCP/HTTP
@@ -71,13 +72,13 @@ hint belongs to a code something raises, and the bundled skill's frontmatter is 
 6. **No credentials.** The engine reads its own `.env`; the worker never receives a secret and
    the plugin declares no vault key. If that ever changes, it goes through `node.secretBindings`
    and the docs must say so in the same commit.
-7. **A search must never silently return zero.** Two gates can empty a run: the form-factor guard
-   (before judging) and the model judge. `install_ranking_hooks` wraps both plus
-   `_enrich_price_quotes` (observation) and `rank_results` (ordering), and with
-   `ranking_fallback: auto` only arms when a short provider probe finds no model. Keep the arming
-   honest: an empty report is a legitimate verdict when a model made the call, and the run must say
-   which of the two happened (`ranking.mode`). Also keep `fresh` default-true: the engine caches
-   empty scrapes for an hour.
+7. **A zero must be explainable, never silent.** The engine's own gates can empty a run: the
+   form-factor guard and the deterministic prefilter run before any report. `runtime_patches`
+   wraps them plus `_enrich_price_quotes` (observation) and `rank_results` (price order), and it
+   always runs deterministic: `LLMClient._chat` is intercepted, so no provider is ever contacted.
+   Every listing the run saw still comes back in `candidates` with the reason it was dropped, so
+   an empty `deals` list is an answer with links. Also keep `fresh` default-true: the engine
+   caches empty scrapes for an hour.
 8. **Time budgets are deliberate.** `BUDGET.search` uses a 120 s silence window and a ceiling
    the user sets (1–15 min, default 15). The host caps a Node call at 15 minutes, so do not
    "fix" a slow search by raising it past that — narrow the search instead.
@@ -85,13 +86,20 @@ hint belongs to a code something raises, and the bundled skill's frontmatter is 
    requirements step; the "not verified" list is not decoration. If a search is verified on
    this machine, update `README.md`, `docs/REVERSE-ENGINEERING.md` §9 and `AGENTS.md` together.
 
-## Deterministic mode is a first-class path
+## Deterministic is the only path
 
-`llm_mode: none` wraps `LLMClient._chat` to return an empty string, which every caller already
-handles: keyword query extraction, judge keeps unreadable batches, price ranking, heuristic report.
-It is the mode automations and HTTP hosts should use — measured here at 17–21 s for one shop with
-zero model calls, versus minutes when providers are configured but unreachable. Do not "optimise" it
-by short-circuiting the pipeline; the point is that the engine runs its own deterministic path.
+`runtime_patches` wraps `LLMClient._chat` so every model call returns an empty string, which every
+caller already handles: keyword query extraction, judge keeps unreadable batches, price ranking,
+heuristic report. The bridge installs that unconditionally — there is no `llm_mode` switch any more,
+and the plugin, the MCP server and the HTTP variant all call the same bridge. Judging the listings
+is the calling agent's job, and it already has a model.
+
+It is also the fastest path: measured at 17–21 s for one shop with zero model calls, versus minutes
+when providers are configured but unreachable. Do not "optimise" it by short-circuiting the
+pipeline; the point is that the engine runs its own deterministic path.
+
+The user-facing consequence, which the docs and the skill must keep saying: there is no endpoint, no
+key and no model setting to add. A package only gets the scraper.
 
 Two defects this mode surfaced, both fixed: `coerceSetting` floored every numeric setting (so a 7.5 %
 alert threshold became 7 %), and the worker crashed with `EPIPE` when the host closed stdout mid-run.
@@ -113,6 +121,6 @@ repository**; do not "fix" it in the bridge instead, or the copy and upstream dr
   automation is an agent task that calls the tools); see `docs/AUTOMATIONS.md`.
 - The package in `plugin/` is built by `tools/build_package.py`, unsigned. `ghost_forge_pack` is
   still the real path for an installed/published plugin.
-- A ranked search has not been verified here: no model answers on this machine, and ranking is a
-  model gate. Five runs reached reports with 0 ranked deals; the fastest took 55 s with
-  `detail_enrichment: off`. Treat `deals_search` as plumbed-and-reporting, not as proven to rank.
+- A model-ranked search does not exist here and must not: judging is the calling agent's job.
+  Searches have been verified end to end with real listings under this same no-model
+  interception (see `README.md`), but not re-measured since the `llm_mode` switch was removed.

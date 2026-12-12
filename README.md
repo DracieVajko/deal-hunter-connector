@@ -17,7 +17,7 @@ deal-hunter-connector/
   variants/mcp/               stdio MCP server for Claude, Claude Code, Codex, Cursor…
   variants/http/              HTTP + OpenAPI for ChatGPT Actions, n8n, any OpenAPI host
   variants/claude-skill/      the same tools as an agent skill (no server)
-  tools/check_bridge.py       84 behavioural checks for the bridge, no browser needed
+  tools/check_bridge.py       134 behavioural checks for the bridge, no browser needed
   tools/build_package.py      builds the unsigned .cindy package from plugin/
   docs/
     REVERSE-ENGINEERING.md    what the engine is, mapped from the code
@@ -33,9 +33,9 @@ deal-hunter-connector/
 
 ```bash
 pip install -r engine/requirements.txt        # once, in this repo
-python plugin/tests/smoke.mjs                 # 53 checks: the plugin brain itself
-python tools/check_bridge.py                  # 86 checks (97 with --with-search)
-python plugin/tests/check_manifest.py         # 160 checks: manifest <-> brain <-> bridge
+node plugin/tests/smoke.mjs                   # 55 checks: the plugin brain itself
+python tools/check_bridge.py                  # the bridge suite, no browser needed
+python plugin/tests/check_manifest.py         # 190 checks: manifest <-> brain <-> bridge
 python bridge/deal_hunter_bridge.py status
 python tools/build_package.py                 # unsigned .cindy, imports in Cindy's plugin page
 ```
@@ -55,9 +55,9 @@ code (`ENGINE_NOT_FOUND`, `PYTHON_IMPORT_ERROR`, `MISSING_PROMPT`, `DEAL_NOT_FOU
 | Tool | What it answers |
 |---|---|
 | `status` | engine path, enabled shops, stored counts, browsers — no network |
-| `health` | are the model backends and the browser usable right now |
+| `health` | whether the engine and a browser are ready; no model is probed |
 | `sites` | the marketplace catalogue with enabled state and profile readiness |
-| `search` | one live search, ranked, plus the written report paths |
+| `search` | one live search: every listing it saw with its link, plus the written report paths |
 | `history` | deals and runs already stored, with filters |
 | `deal` | one stored deal with price history and trend |
 | `alerts` | price drops, new lows, fake promos, alert rules, target proximity |
@@ -66,8 +66,9 @@ code (`ENGINE_NOT_FOUND`, `PYTHON_IMPORT_ERROR`, `MISSING_PROMPT`, `DEAL_NOT_FOU
 | `cache` | inspect or clear the scraped-page cache |
 | `prices` | price-history size, and seed a baseline from stored deals |
 | `login` | which shops need a sign-in, and open a visible browser to do it once |
-| `configure` | plugin-side settings (engine-local; not exposed over MCP/HTTP) |
-| `cache` | inspect or clear the scraped-page cache |
+
+The plugin adds one tool that never reaches the bridge: `deals_configure` writes this plugin's
+own `/kv` settings (paths, search defaults, shops) and is not exposed over MCP or HTTP.
 
 ```bash
 python bridge/deal_hunter_bridge.py history --since-days 7 --limit 5 --sort price_asc
@@ -80,9 +81,9 @@ python bridge/deal_hunter_bridge.py --engine-dir /other/checkout status
 changes verbosity.
 
 Settings live in the plugin (`/kv`) and are applied **in memory** on top of
-`engine/config.yaml`, which the plugin never rewrites: search defaults, model endpoint, browser,
-which shops take part, log level, time ceiling. `deals_configure` lets the agent change them, and
-`deals_status` reports exactly what took effect. Full table: `docs/SETTINGS.md`.
+`engine/config.yaml`, which the plugin never rewrites: search defaults, browser, which shops take
+part, log level, time ceiling. There is no model setting. `deals_configure` lets the agent change
+them, and `deals_status` reports exactly what took effect. Full table: `docs/SETTINGS.md`.
 
 Every search copies the deal database to `state/backup/` first — the engine prunes deals it
 did not see, and a run that finds nothing once cost 18 rows before that guard existed.
@@ -93,11 +94,16 @@ now records a sighting for every listing a search returns, `deals_prices` can se
 the stored database, and `deals_alerts` withholds "new lows" that have only one observation instead
 of reporting them as market events. The database here carries 274 baseline sightings.
 
-When **no model answers**, a search does not end at zero: the bridge keeps the scraped listings,
-sorted by price and marked unjudged (`ranking.mode: fallback`), because an honest unfiltered list
-beats an empty report. Set `ranking_fallback: off` for the engine's original behaviour. Every search
-also clears the engine's page cache first (`fresh`), since the engine caches empty scrapes for an
-hour and would otherwise replay them without opening a browser.
+The bridge carries **no model of its own**. A search runs the engine's deterministic path: filters
+come from keywords, the shortlist is ordered by price, and the response carries `candidates` — every
+listing the run saw, each with its url, price, shop and condition, even when the report's own picks
+are empty. The chat that called the tool does the judging: it drops what is not the requested
+product and ranks what remains. That is why the plugin has no endpoint, no API key and no model
+settings, and why a search cannot hang on an unreachable provider. The engine's own CLI keeps its
+model chain; a package only gets the scraper.
+
+Every search also clears the engine's page cache first (`fresh`), since the engine caches empty
+scrapes for an hour and would otherwise replay them without opening a browser.
 
 ## Scheduled tasks
 
@@ -114,11 +120,11 @@ when the call ends:
 
 | Patched symbol | Why |
 |---|---|
-| `LLMClient._chat` | `llm_mode: none` answers every model call with an empty string |
-| `LLMClient.judge_results` | keeps scraped listings when no model answered |
-| `LLMClient.rank_results` | orders by price instead of relevance on the fallback path |
+| `LLMClient._chat` | answers every model call with an empty string: no model is ever called |
+| `LLMClient.judge_results` | keeps listings no model judged, using the engine's keyword prefilter |
+| `LLMClient.rank_results` | orders by price instead of relevance |
 | `PlaywrightSearcher._enrich_price_quotes` | observation point: sees every scraped listing |
-| `excluded_by_form_factor` | bypassed only when the fallback is armed and no model answered |
+| `excluded_by_form_factor` | bypassed only when the fallback is armed (it is not, in deterministic runs) |
 | `src.cli.app._load_config` | applies the plugin's config overlay to the engine's own loader |
 
 `PATCHED_SYMBOLS` in that module is the auditable list, `install()` is idempotent (a second call
@@ -126,21 +132,21 @@ reconfigures flags instead of stacking wrappers), and `uninstall()` restores the
 MCP/HTTP worker does not carry one call's mode into the next. `tools/check_bridge.py` asserts the
 table size, the reason on every row and that `_chat` is the engine's own again after uninstall.
 
-## Who does what (Python vs model)
+## Who does what
 
-Searching is deterministic Python and does not need a model at all:
+The split is the whole point of this design: the engine collects facts, the agent has the model.
 
 | Step | Done by | Notes |
 |---|---|---|
-| Turn a request into a query | Python (keyword extraction) or the model | `llm_mode: none` keeps both query and filters keyword-based |
+| Turn a request into a query | Python (keyword extraction) | no model call; the prompt's own words are searched |
 | Open shops, parse cards, prices, shipping, currency | Python + Playwright + regex | the part that must not hallucinate |
-| Reject impossible listings (budget, accessory, wrong form factor) | Python rules | deterministic prefilter, runs before any model |
-| Judge the shortlist | model, if one answers | the only step that is model work; `none` skips it |
-| Order the shortlist | Python (cheapest first) in deterministic mode | model ranking is the alternative |
-| Write the report | Python | Markdown/JSON/CSV/XLSX, same layout either way |
+| Reject impossible listings (budget, accessory, wrong form factor) | Python rules | deterministic prefilter |
+| Judge the shortlist | the chat that called the tool | it drops wrong products and ranks by value |
+| Order the shortlist | Python (cheapest first) | the model-ranked order is not used here |
+| Write the report | Python | Markdown/JSON/CSV/XLSX; links are always included |
 
-So `llm_mode: none` is a first-class mode, not a degraded one: the listings, prices and links are the
-same, only the model's opinion is missing. That is the default to give an automation.
+So the plugin is a scraper with a voice already attached: the agent reading `candidates` is the
+judge, and the listings, prices and links are the same as they would be with a local model.
 
 ## Playwright here: what was actually observed
 
@@ -152,13 +158,14 @@ It works. On this machine, in this copy:
 - `connect_over_cdp` to `127.0.0.1:9222` fails fast (`ERR_CONNECTION_REFUSED`) and the engine falls
   back to its own profile — that fallback is expected, not an error.
 
-What does *not* work is the model at `127.0.0.1:1234` (nothing listens) — unrelated to Playwright.
+What does *not* work is the engine's own model endpoint at `127.0.0.1:1234` (nothing listens) —
+unrelated to Playwright, and irrelevant to this connector, which never calls a model.
 Limits that are real: it runs on this computer only, login-gated shops (eBay, Facebook) need one
 visible sign-in, and a site can change its DOM and break its adapter.
 
 An agent can help around the edges — its own browser tool to open a listing the engine returned and
-confirm the price, or a desktop agent to start LM Studio — but the scraping itself must stay in the
-engine, because that is the part with deterministic parsing.
+confirm the price — but the scraping itself must stay in the engine, because that is the part with
+deterministic parsing.
 
 ## Why a bridge instead of a plugin-only rewrite
 
@@ -170,25 +177,25 @@ improves.
 
 ## Status
 
-Verified: every read-only tool against the real database (210 deals, 25 runs), the watchlist
-round-trip, overrides taking effect without touching `config.yaml`, the database backup, the cache
-tool, the MCP handshake and tool calls, the HTTP/OpenAPI surface with and without a token, the Node
-worker end to end, an unsigned `.cindy` package build, and the 84 + 153 check suites.
+Verified: every read-only tool against the real database, the watchlist round-trip, overrides taking
+effect without touching `config.yaml`, the database backup, the cache tool, the MCP handshake and
+tool calls, the HTTP/OpenAPI surface with and without a token, the Node worker end to end, an
+unsigned `.cindy` package build, and the plugin and manifest check suites.
 
 Verified end to end with a live search: browser launch, bazos scraping, all four report formats
 (JSON, Markdown, CSV, XLSX) written under `state/reports/`, and the database backup created.
 
-Verified with real results, no model answering: "Mini PC RAM" → **19 deals** (winner, 12 relevant,
-7 filtered), "iPhone 13 128GB" → **20 deals**, winner *Apple Iphone 13 128GB* at 199 EUR, each with
-a Markdown/JSON/CSV/XLSX report, a database backup and `ranking.mode: fallback`. Both fallback
-settings were exercised (`auto` → fallback, `off` → the engine's own gate), as were the plugin
-brain (53 checks), the bridge (97 with a live search), the manifest wiring (160), MCP stdio and the HTTP/OpenAPI
-surface with and without a token.
+Verified with real scraped results while no model answered: "Mini PC RAM" → **19 listings** and
+"iPhone 13 128GB" → **20 listings**, winner *Apple Iphone 13 128GB* at 199 EUR, each with a
+Markdown/JSON/CSV/XLSX report and a database backup. That run was made with the older
+auto-fallback switch; the shipped path is the same no-model path — `LLMClient._chat` returns an
+empty string, filters come from keywords, order is by price — but the switch is gone and every
+search now runs that way. A deterministic search has not yet been re-measured against that database.
 
-An engine bug had to be fixed for that: `_execute_round` mutated the caller's dedupe set, so every
-search silently discarded its own results and returned zero. One line, in
+An engine bug had to be fixed for those runs: `_execute_round` mutated the caller's dedupe set, so
+every search silently discarded its own results and returned zero. One line, in
 `engine/src/searcher/playwright_searcher.py` — **port it upstream**. Details in
 `docs/REVERSE-ENGINEERING.md` §7.3.
 
-Still unverified: ranking *by a model* (none answers here), price-drop alerts on real history
-(`price_history` is empty), and login-gated shops.
+Still unverified: price-drop alerts on real history (`price_history` is mostly empty here), and
+login-gated shops.

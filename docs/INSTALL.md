@@ -1,7 +1,7 @@
 # Install
 
-Three parts: engine dependencies, a model (optional but strongly advised), and one of the
-three agent surfaces.
+Two parts: engine dependencies, and one of the agent surfaces. There is no model to install
+or configure — the engine scrapes and the agent that called the tool judges.
 
 ## 1. Engine dependencies
 
@@ -25,37 +25,25 @@ python bridge/deal_hunter_bridge.py status
 You want `"ok": true` and a deal count that matches `state/deals.db` (live data lives in
 `state/`, outside the vendored engine, so `engine/` stays replaceable).
 
-## 2. A model
+## 2. No model
 
-The engine prefers a local model and falls back to cloud keys.
+Nothing on the agent side calls a model and nothing needs an endpoint or a key. Every tool
+surface runs the engine's deterministic path: the query and filters come from keyword
+extraction, no model call is made, and the listings come back with their links in price order.
+The chat that called the tool reads them, drops what is not the product and ranks the rest.
+That is the whole design, not a fallback.
 
-**Local** — start LM Studio with the server on `127.0.0.1:1234` (or Ollama on `11434`), load
-a model, then edit `engine/config.yaml` (or set `llm_endpoint` in the plugin settings, which
-overrides the file without touching it):
+The engine's own CLI (`python -m src.cli` from `engine/`) still honours the model chain in
+`engine/config.yaml`. That is its business; the plugin and the variants never touch it.
 
-```yaml
-llm:
-  local:
-    - type: lmstudio
-      endpoint: http://127.0.0.1:1234
-      model: auto
-```
-
-The copy shipped here points at `http://127.0.0.1:1234` — local, which is what the plugin should
-use. It previously pointed at `http://100.88.219.120:1234`, Randall's LM Studio over Tailscale; that
-works only while Randall is awake **and** listening on the tailnet interface, and when it does not
-answer every judging step pays a connection timeout instead of failing in milliseconds.
-
-**Cloud** — put a key in `engine/.env` (`MISTRAL_API_KEY`, `GEMINI_API_KEY` or
-`OPENROUTER_API_KEY`). `config.yaml` references it by name, never by value.
-
-Check what answered:
+Check that a search can run:
 
 ```bash
 python bridge/deal_hunter_bridge.py health
 ```
 
-Without any healthy provider, searches still collect listings; they just cannot rank them.
+It answers with `engine_ready`, `browser_ready` and the detected browsers. No model is probed,
+so it returns immediately.
 
 ## 3a. Cindy plugin
 Two ways, depending on whether Cindy's plugin-authoring tools are available in your session.
@@ -72,7 +60,7 @@ Add an icon when asked — none is set, and a placeholder must not be shipped.
 **Without Forge** (what this repository ships): build the unsigned package and import it by hand.
 
 ```bash
-python tools/build_package.py     # writes plugin/deal-hunter-0.1.0.cindy
+python tools/build_package.py     # writes plugin/deal-hunter-0.2.0.cindy
 ```
 
 The archive mirrors a Forge package exactly — `ghost.json` at the root, 7 files — but it is not
@@ -80,7 +68,7 @@ signed or schema-validated by Cindy's packer. Import it from Cindy's plugin page
 or drag the file in). If the importer refuses an unsigned local package, use the Forge path above;
 the source is identical.
 
-Known id: `deal-hunter`, command: `deals`, version `0.1.0`, `minCindyVersion 0.1.143`
+Known id: `deal-hunter`, command: `deals`, version `0.2.0`, `minCindyVersion 0.1.143`
 (the host that was inspected).
 
 After install, open the plugin's settings and:
@@ -91,7 +79,7 @@ After install, open the plugin's settings and:
 - **Engine config** — usually `config.yaml`.
 - **Search time limit** — 1–15 minutes, default 15.
 
-Then press **Check engine** (expect "Engine reachable") and **Check models and browser**.
+Then press **Check engine** (expect "Engine reachable") and **Check browser**.
 Every other setting is documented in `docs/SETTINGS.md`; scheduled tasks in `docs/AUTOMATIONS.md`.
 
 ## 3b. MCP server (Codex, Claude Code)
@@ -116,7 +104,7 @@ OpenAPI spec. Details and the timeout advice: `docs/HOSTS.md`.
 
 ## 3c. Skill (Claude Code, Codex)
 
-Copy `variants/claude-skill/` into your skills directory. It documents the same 11 tools
+Copy `variants/claude-skill/` into your skills directory. It documents the same 12 tools
 and the bridge CLI, so it works with or without the MCP server.
 
 ## First search
@@ -135,12 +123,12 @@ is to keep the first try short.
 | `{"code": "PYTHON_IMPORT_ERROR"}` | engine packages missing | `pip install -r engine/requirements.txt` |
 | `{"code": "PYTHON_NOT_FOUND"}` | no `python` on PATH | set the interpreter path in settings |
 | `{"code": "ENGINE_NOT_FOUND"}` | engine folder moved | point `--engine-dir` / settings at it |
-| `health` shows `timeout` for lmstudio | server not running, or the endpoint is a tailnet IP that is down | start LM Studio, or fix `llm.local[0].endpoint` |
-| A search runs for many minutes with no site logs | model calls stalling on connection timeouts | run `health` first; set `max_sites`; raise the time limit if it is genuinely slow |
-| Empty result, `filtered_out_count` > 0 | the engine judged everything the wrong product type | more concrete prompt |
+| `health` shows `browser_ready: false` | no Chrome/Brave/Edge installed, or the DevTools endpoint is dead | install a browser or set `cdp_endpoint`; `health` also lists what it found |
+| A search runs for many minutes with no site logs | detail enrichment over many listings | run `health` first; set `max_sites`; set `detail_enrichment: off` |
+| Empty result, `filtered_out_count` > 0 | the engine's deterministic gates dropped everything as the wrong product type | more concrete prompt |
 | `deals_alerts` always empty | `price_history` has no rows yet | it fills as searches record sightings |
-| A search ends with 0 deals in under a minute | the engine's gates rejected everything, or the fallback is off | look at `ranking.mode` in the result: `fallback` = unjudged listings kept, `model_rejected_all` = a verdict, `off` = fallback disabled |
-| A search takes many minutes | detail enrichment over many listings, or a dead model endpoint | set `detail_enrichment: off`, lower `max_sites`, check `llm_endpoint` |
+| A search ends with 0 deals in under a minute | the engine's gates rejected everything, or the shops returned nothing | read `candidates`: every listing the run saw is there with the reason it was dropped |
+| A search takes many minutes | detail enrichment over many listings | set `detail_enrichment: off`, lower `max_sites`, or raise the time limit if it is genuinely slow |
 | Old deals disappeared after a search | the engine prunes what a run did not see | restore from `state/backup/`; the bridge copies the database before every search |
 | `UnicodeEncodeError` from the engine CLI | cp1252 console | use the bridge (it forces UTF-8) or set `PYTHONIOENCODING=utf-8` |
 

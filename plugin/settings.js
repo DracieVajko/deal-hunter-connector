@@ -11,8 +11,8 @@ const PATH_KEYS = ['engine_dir', 'python_exe', 'config_file', 'log_level'];
 const NUMBER_KEYS = ['search_timeout_minutes', 'winners', 'max_sites', 'pages_per_site', 'max_rounds',
   'alerts_days', 'alerts_threshold_pct', 'watchlist_alert_pct', 'search_limit',
   'prune_after_days'];
-const TEXT_KEYS = ['country', 'domain', 'condition_default', 'llm_mode', 'llm_endpoint', 'llm_model',
-  'browser_id', 'browser_headless', 'cdp_endpoint', 'detail_enrichment', 'ranking_fallback'];
+const TEXT_KEYS = ['country', 'domain', 'condition_default', 'browser_id', 'browser_headless',
+  'cdp_endpoint', 'detail_enrichment'];
 const ALL_KEYS = PATH_KEYS.concat(NUMBER_KEYS, TEXT_KEYS, ['shops_enable', 'shops_disable']);
 
 const channel = new BroadcastChannel(CHANNEL);
@@ -96,14 +96,9 @@ function fill(detail) {
       ' · rounds: ' + s.max_rounds);
     lines.push('enabled shops (' + (s.enabled_sites || []).length + '): ' + (s.enabled_sites || []).join(', '));
   }
-  if (detail.llm) {
-    const l = detail.llm;
-    lines.push('model mode: ' + l.mode + ' · local: ' + (l.primary_endpoint || 'none') +
-      (l.primary_model ? ' (' + l.primary_model + ')' : ''));
-    const clouds = (l.api_fallback || []).map(function (c) {
-      return c.provider + (c.key_set ? ' key set' : ' no key');
-    });
-    if (clouds.length) lines.push('cloud: ' + clouds.join(', '));
+  if (detail.judging) {
+    const j = detail.judging;
+    lines.push('judging: ' + (j.mode || 'deterministic') + ' — no model is called');
   }
   if (detail.browser) {
     lines.push('browser: ' + (detail.browser.browser_id || 'auto') +
@@ -119,16 +114,16 @@ function fill(detail) {
   }
   if (Array.isArray(detail.browsers)) {
     const found = detail.browsers.filter(function (b) { return b.installed; })
-      .map(function (b) { return (b.name || b.id) + (b.path ? '' : ''); });
+      .map(function (b) { return (b.name || b.id); });
     lines.push('browsers found: ' + (found.length ? found.join(', ') : 'none'));
   }
-  if (Array.isArray(detail.providers)) {
-    for (const provider of detail.providers) {
-      lines.push(provider.provider + ' (' + provider.kind + '): ' + provider.status +
-        (provider.model ? ' — ' + provider.model : '') +
-        (provider.hint ? '\nhint: ' + provider.hint : ''));
-    }
+  if (detail.selected_browser) {
+    lines.push('browser selected: ' + detail.selected_browser);
   }
+  if (detail.browser_ready === false) {
+    lines.push('no browser is usable right now: install Chrome/Brave/Edge or set a DevTools endpoint');
+  }
+  if (detail.note) lines.push(detail.note);
   $('detail').textContent = lines.join('\n');
 }
 
@@ -274,22 +269,22 @@ $('loadshops').addEventListener('click', async function () {
 });
 
 $('health').addEventListener('click', async function () {
-  setResult('Probing models and the browser — a local model that is still loading can take a minute…', '');
-  const answer = await ask('health', 300000);
+  setResult('Checking the engine and the browser…', '');
+  const answer = await ask('health', 60000);
   if (!answer) {
-    setResult('No answer in time.', 'bad', 'A local model that is still loading can take this long.');
+    setResult('No answer in time.', 'bad', 'Check the engine folder and the Python path, then try again.');
     return;
   }
   if (!answer.ok) {
-    setResult(answer.message || 'The probe failed.', 'bad', answer.hint || '');
+    setResult(answer.message || 'The check failed.', 'bad', answer.hint || '');
     return;
   }
-  const healthy = (answer.status && answer.status.healthy_count) || 0;
+  const ready = Boolean(answer.status && answer.status.browser_ready);
   setResult(
-    healthy > 0
-      ? 'Search is ready: ' + healthy + ' model backend(s) answered.'
-      : 'No model backend answered. Searches still run, but listings cannot be judged.',
-    healthy > 0 ? 'ok' : 'bad'
+    ready
+      ? 'Search is ready: the engine answers and a browser is available.'
+      : 'The engine answers, but no browser was found. Install Chrome, Brave or Edge, or set a DevTools endpoint.',
+    ready ? 'ok' : 'bad'
   );
   fill(answer.status);
 });
