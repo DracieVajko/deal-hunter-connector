@@ -121,16 +121,17 @@ def main(argv: list[str] | None = None) -> int:
 
     undocumented = [k for k in differing + only_fork + only_upstream if not _is_documented(k, documented)]
 
+    counts: dict[str, int] = {
+        "identical": len(identical),
+        "differing": len(differing),
+        "only_fork": len(only_fork),
+        "only_upstream": len(only_upstream),
+        "undocumented": len(undocumented),
+    }
     report = {
         "fork_root": str(FORK_ROOT),
         "upstream_root": str(UPSTREAM_ROOT),
-        "counts": {
-            "identical": len(identical),
-            "differing": len(differing),
-            "only_fork": len(only_fork),
-            "only_upstream": len(only_upstream),
-            "undocumented": len(undocumented),
-        },
+        "counts": counts,
         "differing": differing,
         "only_fork": only_fork,
         "only_upstream": only_upstream,
@@ -139,7 +140,6 @@ def main(argv: list[str] | None = None) -> int:
     if args.json:
         print(json.dumps(report, indent=2))
     else:
-        counts = report["counts"]
         print(f"fork     : {FORK_ROOT}")
         print(f"upstream : {UPSTREAM_ROOT}")
         print(

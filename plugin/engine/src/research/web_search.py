@@ -134,6 +134,10 @@ def _search_bing_rss(query: str, timeout: float) -> list[WebSource]:
         timeout=timeout,
     )
     response.raise_for_status()
+    # Bing RSS never carries a DTD, and a DTD is what enables entity-expansion
+    # attacks, so reject one before handing the bytes to the parser.
+    if b"<!DOCTYPE" in response.content[:4096] or b"<!ENTITY" in response.content[:4096]:
+        raise ValueError("unexpected DTD in Bing RSS response")
     root = ElementTree.fromstring(response.content)  # noqa: S314 - Bing RSS, bounded response
     sources: list[WebSource] = []
     for item in root.findall(".//item"):

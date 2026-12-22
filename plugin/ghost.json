@@ -2,10 +2,10 @@
   "schemaVersion": 3,
   "id": "deal-hunter",
   "name": "Deal Hunter",
-  "description": "Find, compare and track real listings from Slovak, Czech, German and Dutch shops and marketplaces such as Alza, Bazos, Nay, Amazon.de, NKON and eBay. Opens a real browser, normalises prices to EUR including shipping, keeps price history, and writes Markdown or JSON reports. It needs no model of its own: it returns the listings with their links and the chat judges them.",
+  "description": "Find, compare and track real listings from Slovak, Czech, German and Dutch shops and marketplaces. Opens a real browser, normalises prices to EUR with shipping, keeps price history and writes reports. No model needed: the chat judges the listings.",
   "whenToUse": "Use when the user wants to find or compare a product they intend to buy, check what a marketplace currently offers, ask what was found earlier, look at price history or price drops for a listing, keep a watchlist with target prices, or read a previous search report.",
   "icon": "assets/icon.png",
-  "version": "0.2.0",
+  "version": "0.2.2",
   "minCindyVersion": "0.1.143",
   "entry": "main.js",
   "command": "deals",
@@ -134,6 +134,10 @@
           "max_deals": {
             "type": "integer",
             "description": "How many listings to return in the reply. Default 15; the full list stays in the report file."
+          },
+          "clarify": {
+            "type": "boolean",
+            "description": "When the request is too vague, ask for the missing product details instead of searching (default true). Set false only when the user explicitly wants a broad search."
           }
         },
         "required": [
@@ -404,6 +408,10 @@
             "type": "string",
             "description": "Engine config file, relative to the engine folder. Empty means config.yaml."
           },
+          "output_dir": {
+            "type": "string",
+            "description": "Folder for search reports (JSON/Markdown). Empty keeps the engine's folder; set it to a Downloads folder to collect them outside the plugin."
+          },
           "log_level": {
             "type": "string",
             "enum": [
@@ -561,5 +569,5 @@
       }
     ]
   },
-  "releaseNotes": "The plugin no longer carries a model of its own. A search runs the engine's deterministic path, returns every listing it saw with its link, and the chat judges and ranks them: no LM Studio, no Ollama and no cloud key to set up, and no model settings in this page. The engine's own CLI keeps its model chain; a package only gets the scraper."
+  "releaseNotes": "Deal Hunter 0.2.2 adds a Reports folder setting: reports can be collected in Downloads or any folder you choose, and the engine config is never rewritten. Per-run output is leaner: JSON and Markdown are always written, CSV and XLSX only when the engine config enables them.\n\nNew Lidl.sk online-shop support. Kaufland is listed in the shop catalogue but disabled because the site blocks automated access (HTTP 403). The Alza profile now searches the whole catalogue instead of the notebook category, and a search honours pages_per_site, max_rounds and detail_enrichment passed in the tool call.\n\ndeals_search now asks before searching when the request is too vague: it returns concrete questions about the product, budget, condition and shops instead of opening a browser. Answer them, or pass clarify=false to search anyway.\n\nThe plugin package no longer contains its test suite or Python cache files."
 }
