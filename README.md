@@ -1,3 +1,9 @@
+> **Moved on 2026-12-18: this repository is superseded.**
+> The active project is [DracieVajko/deal-hunter](https://github.com/DracieVajko/deal-hunter)
+> (`D:/AI/Plugins/DealHunter/engine`): one Python engine plus the Cindy plugin, stdio MCP
+> server, HTTP/OpenAPI connector and agent skill. It contains every fix from this fork and
+> is the only tree being developed. This repository is kept for history and is not updated.
+
 # Deal Hunter connector
 
 One engine, three agent surfaces: a Cindy plugin, a stdio MCP server for Codex and Claude
