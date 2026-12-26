@@ -205,3 +205,7 @@ every search silently discarded its own results and returned zero. One line, in
 
 Still unverified: price-drop alerts on real history (`price_history` is mostly empty here), and
 login-gated shops.
+
+## License
+
+MIT. See [LICENSE](LICENSE). The engine in `engine/` carries its own copy of the same license.
